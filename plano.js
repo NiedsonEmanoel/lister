@@ -124,7 +124,7 @@ VIEWS.hoje = () => {
   <div class="card hero">${hero}</div>
   <div class="grid g2 hgrid" style="margin-top:14px">
     <div class="card"><div class="row"><div class="lab">Esta semana</div><span class="spacer"></span><button class="btn ghost sm" data-go2="calendario">Ver calendário</button></div>${weekStrip(done, p)}
-      <div class="row small" style="margin-top:10px;gap:14px"><span>Sequência: <b>${sd} dia${sd === 1 ? '' : 's'}</b></span><span>Meta diária: <b>${p.perDay}</b></span>${m.nScored ? `<span>Sua nota hoje: <b>${fmt(nota(m.theta))}</b></span>` : ''}</div>
+      <div class="row small" style="margin-top:10px;gap:14px"><span>Sequência: <b>${sd} dia${sd === 1 ? '' : 's'}</b></span><span>Meta diária: <b>${p.perDay}</b></span>${typeof gameStats === 'function' ? `<span>Nível: <b>${(GLAST || gameStats()).lvl}</b> · <a href="#" data-go2="conquistas">conquistas</a></span>` : ''}${m.nScored ? `<span>Sua nota hoje: <b>${fmt(nota(m.theta))}</b></span>` : ''}</div>
       <div class="tiny faint" style="margin-top:6px">${p.exam ? `${daysLeft} dias de estudo até a prova. ${unseen} questões que você ainda não viu${rec && rec > p.perDay ? `: para ver todas a tempo, suba a meta para ${rec} por dia.` : '.'}` : `<a href="#" data-go2="calendario">Informe a data da sua prova</a> para o app calcular o ritmo.`}</div></div>
     ${goalCard()}
   </div>

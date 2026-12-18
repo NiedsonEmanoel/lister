@@ -356,7 +356,7 @@ function groupedBars(el, rows, series) {
 const VIEWS = {};
 let CUR = 'hoje';
 function go(v, arg) {
-  const run = () => { CUR = v; document.querySelectorAll('.navbtn').forEach(b => b.classList.toggle('on', b.dataset.go === v)); hideTip(); hlbar.style.display = 'none'; window.scrollTo(0, 0); VIEWS[v](arg); moveNavInd(); };
+  const run = () => { CUR = v; document.querySelectorAll('.navbtn,.tabbtn').forEach(b => b.classList.toggle('on', b.dataset.go === v)); setMTitle(v); hideTip(); hlbar.style.display = 'none'; window.scrollTo(0, 0); VIEWS[v](arg); moveNavInd(); };
   transitionView(run);
 }
 function transitionView(run) {
@@ -367,11 +367,33 @@ function transitionView(run) {
   else { run(); if (!reduce) mark(); }
 }
 document.querySelectorAll('.navbtn').forEach(b => b.addEventListener('click', () => go(b.dataset.go)));
+document.querySelectorAll('.tabbtn[data-go]').forEach(b => b.addEventListener('click', () => go(b.dataset.go)));
+const MTITLE = { pratica: 'Questão', simulado: 'Simulados' };
+function setMTitle(v) {
+  const el = $('#mtitle'); if (!el) return;
+  const nb = document.querySelector(`.navbtn[data-go="${v}"]`);
+  el.textContent = MTITLE[v] || (nb ? [...nb.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim() : 'Lister');
+}
 function updateSide() {
   const m = MODEL; if (!m) return;
   $('#sideMini').innerHTML = m.nScored ? `Sua nota hoje <b data-count="${nota(m.theta)}" data-dec="1" data-key="side">${fmt(nota(m.theta))}</b><br>${m.nScored} questões · θ ${fmt(m.theta, 2)}` : 'Responda questões para ver sua nota.';
 }
 const V = () => $('#view');
+
+
+/* ---------------- tabelas no celular ---------------- */
+function stackTables(root = V()) {
+  root.querySelectorAll('table').forEach(t => {
+    const hs = [...t.querySelectorAll('thead th')].map(th => th.textContent.trim());
+    if (hs.length < 4) return;
+    t.classList.add('stk');
+    t.querySelectorAll('tbody tr').forEach(tr => [...tr.children].forEach((td, i) => {
+      if (hs[i]) td.dataset.l = hs[i]; else td.removeAttribute('data-l');
+      td.classList.toggle('stk-act', !!td.querySelector('button') && !hs[i]);
+    }));
+  });
+}
+new MutationObserver(() => { clearTimeout(stackTables._t); stackTables._t = setTimeout(() => stackTables(), 30); }).observe(document.getElementById('view'), { childList: true, subtree: true });
 
 /* ---------------- Nível da questão na escala da nota (só exibição) ---------------- */
 // Nível = b na escala oficial da nota: 17,544 × b + 67,018. É a nota em que a chance de acertar a questão é de 50%.
@@ -1140,4 +1162,36 @@ DARKQ.addEventListener('change', () => { if ((S.meta.theme || 'light') === 'auto
   catch (e) { V().innerHTML = `<div class="notice">Este navegador bloqueou o banco local (IndexedDB): ${esc(e.message || e)}. No Firefox em modo privado isso acontece; use uma janela normal.</div>`; return; }
   applyTheme(); rebuild(); go('hoje'); BOOTED = true;
   let rzT = null, lastW = innerWidth; window.addEventListener('resize', () => { if (Math.abs(innerWidth - lastW) < 40) return; lastW = innerWidth; clearTimeout(rzT); rzT = setTimeout(() => { if (['painel', 'top'].includes(CUR)) VIEWS[CUR](); moveNavInd(); }, 150); });
+})();
+
+/* ---- celular: gaveta do menu lateral, aberta pelo ícone do Lister ---- */
+(() => {
+  const nav = $('#nav'), brand = $('#brandBtn'), back = $('#navback'), MOB = matchMedia('(max-width:980px)');
+  if (!nav || !brand) return;
+  let scrollX = 0;
+  const open = () => {
+    if (!MOB.matches || document.body.classList.contains('drawer')) return;
+    scrollX = nav.scrollLeft;
+    document.body.style.setProperty('--navh', nav.offsetHeight + 'px');
+    document.body.classList.add('drawer'); brand.setAttribute('aria-expanded', 'true'); brand.setAttribute('aria-label', 'Fechar menu');
+    nav.scrollTop = 0; (nav.querySelector('.navbtn.on') || nav.querySelector('.navbtn')).focus({ preventScroll: true }); document.querySelectorAll('#mmenu,.tabbtn[data-more]').forEach(b => b.setAttribute('aria-expanded', 'true'));
+  };
+  const close = () => {
+    if (!document.body.classList.contains('drawer')) return;
+    const fin = () => { document.querySelectorAll('#mmenu,.tabbtn[data-more]').forEach(b => b.setAttribute('aria-expanded', 'false')); document.body.classList.remove('drawer', 'closing'); brand.setAttribute('aria-expanded', 'false'); brand.setAttribute('aria-label', 'Abrir menu'); nav.scrollLeft = scrollX; };
+    if (matchMedia('(prefers-reduced-motion:reduce)').matches) return fin();
+    document.body.classList.add('closing'); setTimeout(fin, 170);
+  };
+  brand.addEventListener('click', () => document.body.classList.contains('drawer') ? close() : open());
+  const mm = $('#mmenu'); if (mm) mm.addEventListener('click', open);
+  document.querySelectorAll('.tabbtn[data-more]').forEach(b => b.addEventListener('click', open));
+  brand.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); brand.click(); } });
+  back.addEventListener('click', close);
+  addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  nav.addEventListener('click', e => { if (e.target.closest('.navbtn')) close(); });
+  MOB.addEventListener('change', () => { if (!MOB.matches) document.body.classList.remove('drawer', 'closing'); });
+  // arrastar para a esquerda fecha
+  let x0 = null;
+  nav.addEventListener('touchstart', e => { if (document.body.classList.contains('drawer')) x0 = e.touches[0].clientX; }, { passive: true });
+  nav.addEventListener('touchend', e => { if (x0 != null && e.changedTouches[0].clientX - x0 < -60) close(); x0 = null; }, { passive: true });
 })();
