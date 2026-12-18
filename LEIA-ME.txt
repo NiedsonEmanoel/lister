@@ -13,9 +13,11 @@ Telas principais
 - Calendário: questões planejadas por dia (revisões agendadas pelo FSRS + novas), dias feitos, folgas e a data da prova.
 - Nota de corte: corte do último aprovado em cada programa do Enare 2025/2026 (1.080 programas), por especialidade,
   estado, cidade e modalidade (ampla, PNP, PCD), com a lista de espera e a sua chance. O programa escolhido vira a sua meta.
-- Estatísticas (Desempenho, Seus temas, Os 10% melhores) ficam num grupo separado no menu.
-- Ranking: pontos da semana, pontos totais, nota estimada e sequência de dias. Participar é opcional; quem entra escolhe
-  um apelido, e só aparecem apelido, nível, pontos, sequência, número de conquistas e nota estimada. "Sair do ranking" apaga o registro.
+- Estatísticas: uma tela só, em "Mais opções" no menu, com três abas no topo: Desempenho, Por tema e Top 10%.
+- Ranking: pontos da semana, pontos totais, nota estimada e sequência de dias. Todo aluno com conta entra sozinho, logo
+  depois do login. O apelido padrão é o primeiro nome com a inicial do último sobrenome (ex.: "Niedson B."); sem nome na conta,
+  vira "Estudante" e 4 letras. Para trocar o apelido: Configurações > Apelido no ranking. Não há opção de sair.
+  Aparecem só apelido, nível, pontos, sequência, número de conquistas e nota estimada.
 - Conquistas: 20 medalhas (bronze, prata e ouro) e níveis de Calouro a Chefe de serviço. Pontos: 10 por questão respondida,
   mais 5 se acertar; 25 por dia de estudo com a meta cumprida; 100 por simulado terminado. Tudo é calculado no aparelho.
 - No celular: barra de cima com o nome da tela e o botão Menu (abre todas as telas); barra de baixo com Hoje, Questões,
@@ -35,8 +37,7 @@ Já configurado em 17/12/2026:
 - Domínios autorizados: niedsonemanoel.com.br, www.niedsonemanoel.com.br e lister.glia.med.br (além de localhost).
 - Firestore criado em southamerica-east1 (São Paulo), com as regras de firestore.rules publicadas:
   cada usuário só lê e grava users/{seu uid}.
-RANKING: a versão de 18/12/2026 traz regras novas em firestore.rules (coleção ranking). Enquanto elas não forem publicadas
-no console (Firestore > Regras), a aba Ranking avisa que o servidor ainda não liberou o ranking; o resto do app funciona.
+RANKING: as regras da coleção ranking (firestore.rules) foram publicadas no console em 18/12/2026.
 Pela regra nova, qualquer pessoa logada lê o ranking, e cada uma grava e apaga só o próprio registro, com apelido de 2 a 24
 caracteres e valores numéricos dentro de limites. As respostas continuam privadas em users/{uid}.
 Se mudar de domínio, adicione o novo em Authentication > Configurações > Domínios autorizados.

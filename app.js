@@ -355,7 +355,9 @@ function groupedBars(el, rows, series) {
 /* ---------------- Roteamento ---------------- */
 const VIEWS = {};
 let CUR = 'hoje';
+const VALIAS = { painel: 'estat', temas: 'estat', top: 'estat', metodo: 'hoje' };
 function go(v, arg) {
+  if (VALIAS[v]) { if (VALIAS[v] === 'estat') arg = v; v = VALIAS[v]; }
   const run = () => { CUR = v; document.querySelectorAll('.navbtn,.tabbtn').forEach(b => b.classList.toggle('on', b.dataset.go === v)); setMTitle(v); hideTip(); hlbar.style.display = 'none'; window.scrollTo(0, 0); VIEWS[v](arg); moveNavInd(); };
   transitionView(run);
 }
@@ -368,7 +370,7 @@ function transitionView(run) {
 }
 document.querySelectorAll('.navbtn').forEach(b => b.addEventListener('click', () => go(b.dataset.go)));
 document.querySelectorAll('.tabbtn[data-go]').forEach(b => b.addEventListener('click', () => go(b.dataset.go)));
-const MTITLE = { pratica: 'Questão', simulado: 'Simulados' };
+const MTITLE = { pratica: 'Questão', simulado: 'Simulados', estat: 'Estatísticas' };
 function setMTitle(v) {
   const el = $('#mtitle'); if (!el) return;
   const nb = document.querySelector(`.navbtn[data-go="${v}"]`);
@@ -378,7 +380,8 @@ function updateSide() {
   const m = MODEL; if (!m) return;
   $('#sideMini').innerHTML = m.nScored ? `Sua nota hoje <b data-count="${nota(m.theta)}" data-dec="1" data-key="side">${fmt(nota(m.theta))}</b><br>${m.nScored} questões · θ ${fmt(m.theta, 2)}` : 'Responda questões para ver sua nota.';
 }
-const V = () => $('#view');
+let VROOT = null; /* Estatísticas desenha as subtelas dentro de #estBody */
+const V = () => VROOT || $('#view');
 
 
 /* ---------------- tabelas no celular ---------------- */
@@ -1030,7 +1033,6 @@ VIEWS.temas = () => {
     <td class="num">${low || t.gapv == null ? '—' : `<span class="${t.gapv > 0.1 ? 'delta-down' : t.gapv < 0 ? 'delta-up' : ''}">${sgn(t.gapv * 100, 0)}</span>`}</td><td class="num hide-sm">${dueTxt}</td><td class="num"><b>${fmt(t.gain * 100, 0)}</b></td>
     <td style="white-space:nowrap"><button class="btn ghost" data-why="${t.code}">Ver detalhes</button> <button class="btn" data-tema="${t.code}">Estudar</button></td></tr>`; }).join('')}</tbody></table></div><p class="tiny faint">Áreas: CM Clínica Médica · Ped Pediatria · Cir Cirurgia Geral · GO Ginecologia e Obstetrícia · MFC Medicina de Família e Comunidade · SC Saúde Coletiva · SM Saúde Mental.</p>
   <div class="accd" id="whyWrap"><div><div class="card" id="why" style="margin-top:14px"></div></div></div>`;
-  V().querySelectorAll('th[data-k]').forEach(th => th.onclick = () => { GS = { k: th.dataset.k, d: GS.k === th.dataset.k ? -GS.d : -1 }; VIEWS.temas(); });
   V().querySelectorAll('[data-tema]').forEach(b => b.onclick = () => studyTema(b.dataset.tema));
   V().querySelectorAll('[data-why]').forEach(b => b.onclick = () => {
     const t = m.temas[b.dataset.why]; const el = $('#why'); $('#whyWrap').classList.add('open');
@@ -1069,35 +1071,24 @@ VIEWS.top = () => {
   $('#perc').innerHTML = qs.map(c => { const q = P[y][c]; return `<h3 style="margin-top:10px">${q.label} <span class="faint" style="font-weight:400">(2026)</span></h3><table><tbody>${Object.entries(q.cats).map(([k, l]) => `<tr><td class="small">${l}</td><td class="num small">${pct(q.top10[k])}</td><td class="num small faint">${pct(q.all[k])}</td></tr>`).join('')}</tbody></table>`; }).join('') + `<p class="tiny faint">Primeira coluna: top 10%. Segunda: todos os participantes. Respostas ao questionário do INEP aplicado junto com a prova.</p>`;
 };
 
-/* ---------------- MÉTODO ---------------- */
-VIEWS.metodo = () => {
-  const F = D.FORMS;
-  V().innerHTML = `<div class="method"><h1>Como a nota é calculada</h1><p class="sub">De onde vem cada número que aparece no app.</p>
-  <div class="card"><h2>A TRI oficial do Enamed</h2>
-  <p>O INEP usa o <b>modelo de Rasch</b> (1 parâmetro) no pacote <code>mirt</code> do R, estima a proficiência de cada participante por <b>EAP</b> (média a posteriori) e converte em nota pela transformação linear <code>nota = 17,544 × θ + 67,018</code>, limitada a 0–100; nota ≥ 60 é "Proficiente" (Nota Técnica INEP nº 42/2025). Em 2026 a escala foi equalizada à de 2025, então as dificuldades (b) das três aplicações estão na mesma régua.</p>
-  <p>O app usa os parâmetros b publicados nos microdados (arquivo <code>parametros_itens</code>) para os ${F.e25.nscored + F.e26.nscored + F.r26.nscored} itens mantidos. Itens anulados ou excluídos por desajuste ficam no banco para estudo, mas não entram no θ.</p>
-  <p><b>Nível da questão:</b> para ficar na mesma régua da sua nota, o app mostra a dificuldade oficial (b) convertida pela mesma fórmula: <code>nível = 17,544 × b + 67,018</code>. O nível é a nota em que a chance de acertar a questão é de 50%. Quem está acima do nível acerta mais vezes do que erra; quem está abaixo, erra mais. Questões muito fáceis ou muito difíceis aparecem como 0 ou 100+.</p>
-  <h3>Duas formas de chegar à nota</h3>
-  <ul><li><b>Simulado completo:</b> no Rasch o número de acertos é estatística suficiente, então a nota de um simulado é <i>exatamente</i> a dos participantes reais com o mesmo número de acertos. A tabela acertos → θ → nota foi extraída dos microdados (${F.e25.table.filter(r => r[2] === 'inep').length}, ${F.e26.table.filter(r => r[2] === 'inep').length} e ${F.r26.table.filter(r => r[2] === 'inep').length} pontos observados em 2025, 2026 e na reaplicação; os poucos escores que ninguém fez são completados pelo modelo).</li>
-  <li><b>Questões avulsas:</b> qualquer mistura de itens das três provas é pontuada por EAP com os b oficiais, prior normal de média 0 e um ajuste fino (σ = ${M.sd}, inclinação ${M.a}, deslocamento ${M.shift}) calibrado para reproduzir a tabela oficial de 2025 (erro máximo 0,018 em θ, cerca de 0,3 ponto de nota). Por padrão só a 1ª tentativa de cada questão entra no θ, como numa prova.</li></ul></div>
-  <div class="card" style="margin-top:14px"><h2>Áreas, temas e estatísticas dos itens</h2>
-  <p><b>Área:</b> a área oficial de cada item foi recuperada dos próprios microdados: os acertos por área de cada participante (QT_ACERTO_AREA) são a soma dos acertos dos itens da área, e o sistema linear resolve exatamente (100% dos participantes reproduzidos). Em 2025 a área 5 juntava MFC e Saúde Coletiva; aqui ela foi separada pelo conteúdo. Itens não pontuados recebem área inferida pelo tema.</p>
-  <p><b>Tema:</b> classificação manual de cada uma das 300 questões em ${Object.keys(TEMAS).length} temas clínicos.</p>
-  <p><b>Top 10%, top 1% e metade com notas mais baixas:</b> grupos definidos pela proficiência oficial em cada aplicação. Para cada questão há o percentual de acerto de cada grupo e quanto cada alternativa foi marcada. <b>Questões essenciais</b> são as que 90% ou mais do top 10% acertou, com pelo menos 20 pontos acima da média nacional (53 questões).</p></div>
-  <div class="card" style="margin-top:14px"><h2>Como as recomendações são feitas</h2>
-  <ul><li><b>Domínio do tema</b>: θ do tema estimado por EAP com prior centrado no seu θ geral (encolhimento quando há poucas respostas), convertido no acerto esperado nas questões pontuadas do tema.</li>
-  <li><b>Retenção (FSRS-4.5)</b>: cada questão tem estabilidade S e dificuldade D atualizadas pelas fórmulas do FSRS-4.5 com os 17 parâmetros padrão. A chance de lembrar é <code>R(t) = (1 + 19/81 · t/S)^−0,5</code>, e a revisão vence quando R cai para 90%. A nota da revisão vem da resposta: erro ou acerto no chute = Again; acerto com dúvida = Hard; acerto com certeza = Good (Easy se for rápido, menos de 45 s). A retenção do tema é o domínio multiplicado pela chance média de lembrar das questões acertadas.</li>
-  <li><b>Certeza, dúvida e chute</b>: não mudam a nota TRI (que só vê acerto e erro), mas mudam a nota do FSRS, então questões acertadas com dúvida ou no chute voltam antes.</li>
-  <li><b>Confiabilidade</b>: <code>1 − e^(−n/4)</code>, com n = respostas no tema ponderadas pela idade (meia-vida de cerca de 42 dias). Abaixo de 35%, o tema aparece como "poucos dados".</li>
-  <li><b>Prioridade</b>: 35% distância para o top 10% + 25% tempo sem revisão + 25% peso do tema nas provas + 15% potencial de evolução (maior perto de 55% de domínio). Cada motivo exibido só aparece quando a condição numérica dele é verdadeira.</li>
-  <li><b>Próxima questão</b>: primeiro as revisões que o FSRS já venceu (erradas antes das certas); revisões ainda não vencidas esperam. Depois, questões novas pesando quatro coisas: a prioridade do tema, temas ainda pouco medidos (para achar pontos fracos), dificuldade perto de θ + 0,4 (onde cada acerto sobe mais a nota) e preferência pelas que o top 10% acerta. Revisões ocupam no máximo 35% de cada sessão, e a mesma questão só volta depois de pelo menos 2 dias, para não virar decoreba do gabarito. Uma sessão não põe mais de 25% das questões novas no mesmo tema.</li>
-  <li><b>Bayes</b>: a nota geral e o domínio de cada tema são médias a posteriori (EAP). O domínio do tema usa como ponto de partida a sua nota geral e se afasta dela conforme você responde ao tema. É o mesmo papel do Bayesian Knowledge Tracing, só que aproveitando a dificuldade oficial de cada questão, coisa que o BKT ignora.</li>
-  <li><b>Sua nota hoje</b>: nota do θ atual, com faixa provável de 95% pelo erro-padrão. As chances de ser proficiente (60 ou mais), de bater a meta e de chegar ao top 10% vêm da distribuição normal do θ.</li></ul></div>
-  <div class="card" style="margin-top:14px"><h2>Autoria</h2><p>Por <b>Niedson Emanoel</b>, com partes do <b>ENEMASTER</b>. O nome homenageia Joseph Lister (1827–1912), pioneiro da antissepsia.</p></div>
-  <div class="card" style="margin-top:14px"><h2>Piloto automático e nota de corte</h2><p class="small">A tela Hoje monta as questões do dia com o mesmo motor do resto do app: revisões que o FSRS agendou para hoje (até 35% da sessão) e questões novas escolhidas pelo ganho esperado de nota. Para estudar, o app usa à vontade as 800 do Revalida e as revisões. As inéditas do Enamed (só 300, com TRI) ficam guardadas para medir a nota: entram quando você ainda não tem nota, quando a faixa provável está larga (erro-padrão acima de 0,35), uma por semana para acompanhar a evolução, ou quando um tema não tem mais Revalida. A nota de corte vem do resultado final das três oportunidades de escolha do Enare 2025/2026: é a nota final do último aprovado em cada programa e modalidade, dividida por 10 para ficar na escala do Enamed (e por 1,1 a mais se você marcar que tem bônus). A coluna de lista de espera mostra a nota do 1º, 3º, 5º e 10º da reserva. A chance de passar usa sua nota estimada e o erro-padrão dela.</p></div>
-  <div class="card" style="margin-top:14px"><h2>Correção comentada</h2><p class="small">Todas as 300 questões têm um comentário que aparece depois que você confirma a resposta (e também na revisão do simulado). Ele parte do gabarito definitivo do INEP e da alternativa errada que mais candidatos marcaram: diz qual é a pista do caso, por que o gabarito está certo e onde está a armadilha. Nas questões anuladas, o texto explica o conteúdo sem apontar resposta. Nas excluídas por desajuste, segue o gabarito oficial e conta por que a questão dividiu os candidatos. As condutas resumem protocolos nacionais em vigor quando o texto foi escrito; antes de usar na prática, confira a versão atual da diretriz.</p></div>
-  <div class="card" style="margin-top:14px"><h2>Fontes</h2><ul class="small"><li>Microdados Enamed 2025 e 2026 (INEP), arquivos de participantes e de parâmetros dos itens.</li><li>Cadernos de prova e gabaritos definitivos publicados pelo INEP (2025 caderno 1; 2026 caderno 1 e reaplicação).</li><li>Nota Técnica nº 42/2025/CEI/CGGI/DAES-INEP — metodologia de cálculo das notas do Enamed.</li></ul></div></div>`;
+/* ---------------- ESTATÍSTICAS (desempenho, temas e top 10% numa tela) ---------------- */
+const EST_TABS = { painel: 'Desempenho', temas: 'Por tema', top: 'Top 10%' };
+let ESTTAB = 'painel';
+VIEWS.estat = tab => {
+  if (tab && EST_TABS[tab]) ESTTAB = tab;
+  V().innerHTML = `<h1>Estatísticas</h1>
+  <div class="pill-toggle esttabs" id="esttabs" role="tablist">${Object.entries(EST_TABS).map(([k, l]) => `<button role="tab" data-t="${k}" aria-selected="${k === ESTTAB}" class="${k === ESTTAB ? 'on' : ''}">${l}</button>`).join('')}</div>
+  <div id="estBody"></div>`;
+  slidePills(V());
+  V().querySelectorAll('#esttabs button').forEach(b => b.onclick = () => { if (b.dataset.t !== ESTTAB) { VIEWS.estat(b.dataset.t); window.scrollTo(0, 0); } });
+  const body = $('#estBody');
+  VROOT = body;
+  try { EST_VIEWS[ESTTAB](); } finally { VROOT = null; }
+  const h = body.querySelector('h1'); if (h) h.remove();
+  runCounts(body); slidePills(body);
 };
+const EST_VIEWS = { painel: VIEWS.painel, temas: VIEWS.temas, top: VIEWS.top };
+['painel', 'temas', 'top'].forEach(k => { VIEWS[k] = () => VIEWS.estat(k); });
 
 /* ---------------- CONFIG / BACKUP ---------------- */
 VIEWS.config = () => {
@@ -1161,7 +1152,7 @@ DARKQ.addEventListener('change', () => { if ((S.meta.theme || 'light') === 'auto
   try { await DB.open(); await loadAll(); }
   catch (e) { V().innerHTML = `<div class="notice">Este navegador bloqueou o banco local (IndexedDB): ${esc(e.message || e)}. No Firefox em modo privado isso acontece; use uma janela normal.</div>`; return; }
   applyTheme(); rebuild(); go('hoje'); BOOTED = true;
-  let rzT = null, lastW = innerWidth; window.addEventListener('resize', () => { if (Math.abs(innerWidth - lastW) < 40) return; lastW = innerWidth; clearTimeout(rzT); rzT = setTimeout(() => { if (['painel', 'top'].includes(CUR)) VIEWS[CUR](); moveNavInd(); }, 150); });
+  let rzT = null, lastW = innerWidth; window.addEventListener('resize', () => { if (Math.abs(innerWidth - lastW) < 40) return; lastW = innerWidth; clearTimeout(rzT); rzT = setTimeout(() => { if (CUR === 'estat' && ESTTAB !== 'temas') VIEWS.estat(); moveNavInd(); }, 150); });
 })();
 
 /* ---- celular: gaveta do menu lateral, aberta pelo ícone do Lister ---- */

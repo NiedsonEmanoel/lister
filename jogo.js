@@ -134,10 +134,19 @@ const RANK_CATS = {
 };
 let RCAT = 'semana';
 const RK = { cache: {}, me: null, err: '' };
-const rankOn = () => !!(S.meta.rank && S.meta.rank.on);
 const cleanNick = s => String(s || '').replace(/[\u0000-\u001f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 24);
+/* todo aluno com conta entra no ranking; o apelido padrão é primeiro nome + inicial do último sobrenome */
+function defaultNick() {
+  const u = typeof SYNC !== 'undefined' && SYNC.user;
+  const w = cleanNick(u && u.displayName).split(' ').filter(Boolean);
+  if (w.length > 1) return cleanNick(`${w[0]} ${w[w.length - 1].charAt(0).toUpperCase()}.`);
+  if (w.length && w[0].length >= 2) return w[0];
+  return 'Estudante ' + ((u && u.uid) || 'xxxx').slice(0, 4).toUpperCase();
+}
+const rankNick = () => { const n = cleanNick(S.meta.rank && S.meta.rank.nick); return n.length >= 2 ? n : defaultNick(); };
+const rankOn = () => rankReady();
 function rankDoc(s) {
-  const o = { nick: cleanNick(S.meta.rank.nick), xp: s.xp, lvl: s.lvl, seq: s.streak, best: s.best, nb: Object.keys(S.meta.badges || {}).length, wk: weekKey(), v: 1 };
+  const o = { nick: rankNick(), xp: s.xp, lvl: s.lvl, seq: s.streak, best: s.best, nb: Object.keys(S.meta.badges || {}).length, wk: weekKey(), v: 1 };
   o['w' + weekKey()] = s.wxp;
   if (s.nota != null) o.nota = s.nota;
   o.u = SYNC.fb.fs.serverTimestamp();
@@ -190,41 +199,47 @@ function levelCard(s) {
 
 VIEWS.ranking = async () => {
   const s = GLAST || gameStats(); GLAST = s;
-  const on = rankOn(), nick = (S.meta.rank && S.meta.rank.nick) || ((typeof SYNC !== 'undefined' && SYNC.user && (SYNC.user.displayName || '').split(' ')[0]) || '');
-  V().innerHTML = `<h1>Ranking</h1><p class="sub">Pontos por questão respondida, acerto, meta do dia cumprida e simulado terminado. O ranking é opcional e mostra só o apelido.</p>
+  const on = rankOn();
+  V().innerHTML = `<h1>Ranking</h1><p class="sub">Pontos por questão respondida, acerto, meta do dia cumprida e simulado terminado. Os outros alunos veem só o seu apelido.</p>
   ${levelCard(s)}
-  <div class="card" style="margin-top:14px" id="rjoin">${on ? `<div class="row rjoin-me"><span class="small" style="flex:1 1 220px">Você aparece como <b>${esc(S.meta.rank.nick)}</b>.</span><span class="spacer"></span><button class="btn ghost sm" id="rnick">Trocar apelido</button><button class="btn ghost sm" id="rout">Sair do ranking</button></div>`
-    : `<h2>Entrar no ranking</h2><p class="small muted" style="margin-top:-4px">Quem tem conta no Lister vê seu apelido, nível, pontos, sequência, número de conquistas e nota estimada. Nome, e-mail e respostas não aparecem. Você pode sair quando quiser, e seus dados do ranking são apagados.</p>
-      <div class="row rjoinrow"><input id="rnk" maxlength="24" placeholder="Apelido" value="${esc(cleanNick(nick))}" autocomplete="nickname"><button class="btn primary" id="rin">Entrar no ranking</button></div><div class="tiny" id="rmsg" style="color:var(--bad);margin-top:6px"></div>`}
+  <div class="card" style="margin-top:14px" id="rjoin">${on ? `<div class="row rjoin-me"><span class="small" style="flex:1 1 220px">Você aparece como <b>${esc(rankNick())}</b>${/\.$/.test(rankNick()) ? '' : '.'}</span><span class="spacer"></span><button class="btn ghost sm" id="rcfg">Trocar apelido em Configurações</button></div>`
+    : `<p class="small muted" style="margin:0">Entre na sua conta para aparecer no ranking.</p>`}
   </div>
   <div class="card" style="margin-top:14px">
     <div class="row rhead"><div class="pill-toggle" id="rcat">${Object.entries(RANK_CATS).map(([k, c]) => `<button data-c="${k}" class="${k === RCAT ? 'on' : ''}">${c.n}</button>`).join('')}</div><span class="spacer"></span><span class="tiny faint" id="rhint">${RANK_CATS[RCAT].h}</span></div>
     <div id="rlist" class="rlist"><div class="rskel"></div><div class="rskel"></div><div class="rskel"></div></div>
   </div>`;
   runCounts(V()); slidePills(V());
-  const join = async () => {
-    const v = cleanNick($('#rnk').value);
-    if (v.length < 2) { $('#rmsg').textContent = 'Use um apelido com pelo menos 2 caracteres.'; return; }
-    if (!rankReady()) { $('#rmsg').textContent = 'Entre na sua conta para participar.'; return; }
-    await setMeta('rank', { on: true, nick: v }); await rankPush();
-    if (RK.err) toast(RK.err); else toast('Você entrou no ranking');
-    go('ranking');
-  };
-  const rin = $('#rin'); if (rin) { rin.onclick = join; $('#rnk').onkeydown = e => { if (e.key === 'Enter') join(); }; }
-  const rout = $('#rout'); if (rout) rout.onclick = async () => {
-    if (!confirm('Sair do ranking? Seu apelido e seus pontos deixam de aparecer para os outros.')) return;
-    try { await SYNC.fb.fs.deleteDoc(rankRef()); } catch (e) { console.warn(e); }
-    await setMeta('rank', { on: false, nick: S.meta.rank.nick }); RK.cache = {}; go('ranking');
-  };
-  const rn = $('#rnick'); if (rn) rn.onclick = async () => {
-    const v = cleanNick(prompt('Novo apelido', S.meta.rank.nick) || '');
-    if (v.length < 2) return;
-    await setMeta('rank', { on: true, nick: v }); await rankPush(); go('ranking');
-  };
+  const rc = $('#rcfg'); if (rc) rc.onclick = () => { go('config'); setTimeout(() => { const i = $('#cfgNick'); if (i) { i.scrollIntoView({ block: 'center' }); i.focus(); } }, 80); };
   V().querySelectorAll('#rcat button').forEach(b => b.onclick = () => { RCAT = b.dataset.c; V().querySelectorAll('#rcat button').forEach(x => x.classList.toggle('on', x === b)); slidePills(V()); $('#rhint').textContent = RANK_CATS[RCAT].h; drawRank(); });
   if (on) await rankPush();
   drawRank();
 };
+/* apelido: só em Configurações */
+function nickCard() {
+  return `<div class="card" style="margin-bottom:12px"><h2>Apelido no ranking</h2>
+    <p class="small muted" style="margin-top:-4px">É o nome que os outros alunos veem no ranking, ao lado do seu nível, pontos, sequência, conquistas e nota estimada. E-mail e respostas não aparecem.</p>
+    <div class="row rjoinrow"><input id="cfgNick" maxlength="24" placeholder="Apelido" value="${esc(rankNick())}" autocomplete="nickname"><button class="btn primary" id="cfgNickOk">Salvar apelido</button></div>
+    <div class="tiny" id="cfgNickMsg" style="margin-top:6px"></div></div>`;
+}
+async function saveNick() {
+  const inp = $('#cfgNick'), msg = $('#cfgNickMsg'); if (!inp) return;
+  const v = cleanNick(inp.value);
+  if (v.length < 2) { msg.style.color = 'var(--bad)'; msg.textContent = 'Use um apelido com pelo menos 2 caracteres.'; return; }
+  await setMeta('rank', { on: true, nick: v }); inp.value = v;
+  if (rankReady()) await rankPush();
+  if (RK.err) { msg.style.color = 'var(--bad)'; msg.textContent = RK.err; }
+  else { msg.style.color = ''; msg.textContent = ''; toast('Apelido salvo'); }
+}
+const _cfgView = VIEWS.config;
+VIEWS.config = function () {
+  const r = _cfgView.apply(this, arguments);
+  const acct = $('#acctCfg'); if (acct) acct.closest('.card').insertAdjacentHTML('afterend', nickCard());
+  $('#cfgNickOk').onclick = saveNick; $('#cfgNick').onkeydown = e => { if (e.key === 'Enter') saveNick(); };
+  return r;
+};
+/* entra no ranking logo depois do login, mesmo sem resposta nova */
+if (typeof syncMerge === 'function') { const _sm = syncMerge; syncMerge = async function () { const r = await _sm.apply(this, arguments); rankSchedule(2500); return r; }; }
 async function drawRank() {
   const el = $('#rlist'); if (!el) return;
   const cat = RCAT, c = RANK_CATS[cat];
@@ -233,13 +248,13 @@ async function drawRank() {
   try { r = await rankLoad(cat); } catch (e) { el.innerHTML = `<p class="small muted">${esc(rankErr(e))}</p>`; console.warn('[ranking]', e); return; }
   if (cat !== RCAT || !$('#rlist')) return;
   const f = c.f(), me = SYNC.user.uid, val = x => c.dec ? fmt(x, 1) : fmt(x, 0);
-  if (!r.rows.length) { el.innerHTML = `<p class="small muted">${cat === 'semana' ? 'Ninguém pontuou esta semana ainda.' : 'Ninguém entrou nesta lista ainda.'}${rankOn() ? '' : ' Entre no ranking para ser o primeiro.'}</p>`; return; }
+  if (!r.rows.length) { el.innerHTML = `<p class="small muted">${cat === 'semana' ? 'Ninguém pontuou esta semana ainda.' : 'Ninguém entrou nesta lista ainda.'}</p>`; return; }
   const pod = r.rows.slice(0, 3), rest = r.rows.slice(3);
   const order = pod.length === 3 ? [1, 0, 2] : pod.map((_, i) => i);
   let html = `<div class="podium n${pod.length}">${order.map(i => { const p = pod[i]; return `<div class="pod p${i + 1}${p.uid === me ? ' me' : ''}">${avatar(p.nick, i === 0 ? 52 : 42)}<div class="pnick">${esc(p.nick)}</div><div class="pval"><b>${val(p[f])}</b> ${c.u}</div><div class="pbase"><span>${i + 1}</span></div></div>`; }).join('')}</div>`;
   html += rest.map((p, k) => `<div class="rrow${p.uid === me ? ' me' : ''}"><span class="rpos">${k + 4}</span>${avatar(p.nick)}<span class="rnick">${esc(p.nick)}<span class="tiny faint">nível ${p.lvl || 1} · ${p.nb || 0} conquista${p.nb === 1 ? '' : 's'}</span></span><span class="rval"><b>${val(p[f])}</b> <span class="tiny faint">${c.u}</span></span></div>`).join('');
   const inList = r.rows.some(p => p.uid === me);
-  if (rankOn() && !inList && GLAST && c.v(GLAST) != null) html += `<div class="rrow me sep"><span class="rpos">${r.pos || '—'}</span>${avatar(S.meta.rank.nick)}<span class="rnick">${esc(S.meta.rank.nick)}<span class="tiny faint">você</span></span><span class="rval"><b>${val(c.v(GLAST))}</b> <span class="tiny faint">${c.u}</span></span></div>`;
+  if (rankOn() && !inList && GLAST && c.v(GLAST) != null) html += `<div class="rrow me sep"><span class="rpos">${r.pos || '—'}</span>${avatar(rankNick())}<span class="rnick">${esc(rankNick())}<span class="tiny faint">você</span></span><span class="rval"><b>${val(c.v(GLAST))}</b> <span class="tiny faint">${c.u}</span></span></div>`;
   if (r.total != null) html += `<p class="tiny faint" style="margin:10px 2px 0">${r.total} participante${r.total === 1 ? '' : 's'} nesta lista${rankOn() && r.pos ? ` · você está em ${r.pos}º` : ''}.</p>`;
   el.innerHTML = html;
 }

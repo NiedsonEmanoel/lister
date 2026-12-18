@@ -132,7 +132,7 @@ VIEWS.hoje = () => {
     ${evoCard()}
     ${nextCard(topTemas(1)[0])}
   </div>
-  <p class="tiny faint" style="margin-top:14px">Prefere escolher? Use o <a href="#" data-go2="banco">banco</a>, os <a href="#" data-go2="simulado">simulados</a> ou o <a href="#" data-go2="estudar">estudo livre</a>. Mais números em <a href="#" data-go2="painel">Desempenho</a>.</p>`;
+  <p class="tiny faint" style="margin-top:14px">Prefere escolher? Use o <a href="#" data-go2="banco">banco</a>, os <a href="#" data-go2="simulado">simulados</a> ou o <a href="#" data-go2="estudar">estudo livre</a>. Mais números em <a href="#" data-go2="estat">Estatísticas</a>.</p>`;
   const go_ = $('#go'); if (go_) go_.onclick = () => startToday();
   const ex = $('#extra'); if (ex) ex.onclick = () => startToday(10);
   drawEvo();
