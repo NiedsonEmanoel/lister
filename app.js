@@ -1033,6 +1033,7 @@ VIEWS.temas = () => {
     <td class="num">${low || t.gapv == null ? '—' : `<span class="${t.gapv > 0.1 ? 'delta-down' : t.gapv < 0 ? 'delta-up' : ''}">${sgn(t.gapv * 100, 0)}</span>`}</td><td class="num hide-sm">${dueTxt}</td><td class="num"><b>${fmt(t.gain * 100, 0)}</b></td>
     <td style="white-space:nowrap"><button class="btn ghost" data-why="${t.code}">Ver detalhes</button> <button class="btn" data-tema="${t.code}">Estudar</button></td></tr>`; }).join('')}</tbody></table></div><p class="tiny faint">Áreas: CM Clínica Médica · Ped Pediatria · Cir Cirurgia Geral · GO Ginecologia e Obstetrícia · MFC Medicina de Família e Comunidade · SC Saúde Coletiva · SM Saúde Mental.</p>
   <div class="accd" id="whyWrap"><div><div class="card" id="why" style="margin-top:14px"></div></div></div>`;
+  V().querySelectorAll('th[data-k]').forEach(th => th.onclick = () => { GS = { k: th.dataset.k, d: GS.k === th.dataset.k ? -GS.d : -1 }; VIEWS.estat('temas'); });
   V().querySelectorAll('[data-tema]').forEach(b => b.onclick = () => studyTema(b.dataset.tema));
   V().querySelectorAll('[data-why]').forEach(b => b.onclick = () => {
     const t = m.temas[b.dataset.why]; const el = $('#why'); $('#whyWrap').classList.add('open');
