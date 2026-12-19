@@ -19,7 +19,11 @@ Telas principais
   Banco: um banco só, com quatro fontes no topo (Tudo, Enamed, Revalida, Graduação). A língua comum são os 42 temas
   da matriz do Enamed. Com um tema escolhido em "Tudo", aparecem três seções nesta ordem: Enamed (com TRI, muda a nota),
   Revalida (sem TRI) e Graduação (bônus). "Praticar" faz primeiro as oficiais e depois continua na graduação do tema.
-  Listas: as listas inteligentes (erradas, essenciais, sem certeza, hora de revisar...).
+  Listas: no topo, a sessão recomendada (30 questões, com a mistura de revisões, erros e novas e o tempo estimado).
+  Embaixo, as listas agrupadas pelo objetivo: Corrigir erros, Revisar para não esquecer, Avançar com questões novas,
+  Suas marcações e Graduação (erradas na graduação e novas de graduação do tema prioritário). Cada lista mostra ícone,
+  quantidade, tempo estimado (pela mediana do seu tempo por questão) e quantas são do Enamed e do Revalida. Listas com mais
+  de 20 abrem num bloco de 20, pelas mais importantes. Listas vazias ficam recolhidas. Filtro "Só Enamed".
   Por tempo: monta uma sessão pelo tempo disponível e mostra os temas por prioridade.
 - Depois de responder qualquer questão, o painel mostra quantas questões do mesmo tema existem em cada fonte,
   com atalho para abrir no banco. O mesmo atalho aparece em Estatísticas > Por tema > Ver detalhes.

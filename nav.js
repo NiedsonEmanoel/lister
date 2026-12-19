@@ -33,3 +33,5 @@ function hubRender(h, tab) {
   const h1 = body.querySelector('h1'); if (h1) h1.remove();
   runCounts(body); slidePills(body);
 }
+/* o marcador da aba ativa acompanha mudanças de tamanho do menu (celular → computador, fontes, grupos) */
+if (window.ResizeObserver) { let t; new ResizeObserver(() => { clearTimeout(t); t = setTimeout(() => moveNavInd(), 60); }).observe($('#nav')); }
