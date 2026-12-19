@@ -1,7 +1,7 @@
 /* Questões extras: banco à parte, carregado por disciplina só quando o aluno abre.
    Não entra na nota TRI, no plano do dia, nas estatísticas, nas conquistas nem no ranking.
    Progresso: localStorage (por conta) + Firestore em users/{uid}/extras/{disciplina}. */
-const XV = '202612182212';
+const XV = '202612182239';
 const XT = { on: false, idx: null, data: {}, f: { d: '', s: '', lv: '', st: '', q: '', ord: 'cod' }, lim: 150, prog: {}, synced: {}, run: null, err: '' };
 const XLV = ['Fácil', 'Médio', 'Difícil'];
 const XGRP = { c: 'Clínica e especialidades', b: 'Ciclo básico', m: 'Módulos da graduação' };
@@ -19,7 +19,7 @@ async function xIndex() {
 async function xLoad(k) {
   if (!XT.data[k]) {
     const j = await (await fetch(`extras/${k}.json?v=${XV}`)).json();
-    const D = { k, subs: j.subs, q: j.q.map(a => ({ id: a[0], s: a[1], lv: a[2], stem: a[3], alts: a[4], g: a[5], com: a[6], img: a[7] || null })) };
+    const D = { k, subs: j.subs, q: j.q.map(a => ({ id: a[0], s: a[1], lv: a[2], stem: a[3], alts: a[4], g: a[5], com: a[6], img: a[7] || null, tg: a[8] || null })) };
     D.by = Object.fromEntries(D.q.map(x => [x.id, x]));
     XT.data[k] = D;
   }
@@ -76,106 +76,27 @@ function xText(t) {
 const xFirst = x => x.stem.replace(/\*\*/g, '').replace(/\s+/g, ' ').slice(0, 140);
 const xLow = x => x._low || (x._low = (x.stem + ' ' + x.alts.join(' ')).toLowerCase());
 
-/* ---------- seletor no topo do Banco de questões ---------- */
-function xToggleHTML() {
-  return `<div class="pill-toggle xsrc" id="xsrc" role="tablist" aria-label="Qual banco"><button role="tab" data-x="0" class="${XT.on ? '' : 'on'}" aria-selected="${!XT.on}">Enamed e Revalida</button><button role="tab" data-x="1" class="${XT.on ? 'on' : ''}" aria-selected="${XT.on}">Extras</button></div>`;
-}
-function xBindToggle() {
-  V().querySelectorAll('#xsrc button').forEach(b => b.onclick = () => { const on = b.dataset.x === '1'; if (on === XT.on) return; XT.on = on; VIEWS.banco(); });
-  slidePills(V());
-}
-const _bancoX = VIEWS.banco;
-VIEWS.banco = function () {
-  if (XT.on) return xBanco();
-  const r = _bancoX.apply(this, arguments);
-  const h = V().querySelector('h1'); if (h) h.insertAdjacentHTML('afterend', xToggleHTML());
-  xBindToggle();
-  return r;
-};
-
-async function xBanco() {
-  const F = XT.f;
-  V().innerHTML = `<h1>Banco de questões</h1>${xToggleHTML()}
-  <p class="sub" id="xsub">Questões de outras fontes, da graduação inteira, para treinar. Não mudam sua nota, o plano do dia nem o ranking.</p>
-  <div id="xbody"><div class="rskel"></div><div class="rskel"></div></div>`;
-  xBindToggle();
-  let idx;
-  try { idx = await xIndex(); } catch { if (CUR === 'banco' && XT.on) $('#xbody').innerHTML = `<div class="notice">${esc(XT.err)}</div>`; return; }
-  if (CUR !== 'banco' || !XT.on) return;
-  $('#xsub').textContent = `${idx.n.toLocaleString('pt-BR')} questões de outras fontes, da graduação inteira, para treinar. Não mudam sua nota, o plano do dia nem o ranking.`;
-  const groups = Object.entries(XGRP).map(([g, lab]) => [lab, idx.disc.filter(d => d.g === g)]).filter(x => x[1].length);
-  $('#xbody').innerHTML = `<div id="xfil"><div class="filters">
-    <select id="xD" aria-label="Disciplina"><option value="">← Todas as disciplinas</option>${groups.map(([lab, L]) => `<optgroup label="${lab}">${L.map(d => `<option value="${d.k}">${esc(d.n)} (${d.c.toLocaleString('pt-BR')})</option>`).join('')}</optgroup>`).join('')}</select>
-    <select id="xS" aria-label="Assunto"><option value="">Todos os assuntos</option></select>
-    <select id="xL" aria-label="Nível"><option value="">Qualquer nível</option>${XLV.map((l, i) => `<option value="${i}">${l}</option>`).join('')}</select>
-    <select id="xSt" aria-label="Situação"><option value="">Qualquer situação</option><option value="new">Não respondidas</option><option value="wrong">Erradas na última vez</option><option value="right">Certas na última vez</option></select>
-    <input type="text" id="xQ" placeholder="Buscar no enunciado…" style="flex:1;min-width:180px">
-    <select id="xO" aria-label="Ordem"><option value="cod">Em ordem</option><option value="rnd">Embaralhadas</option></select>
-  </div>
-  <div class="row" style="margin-bottom:8px"><span id="xcnt" class="small muted"></span><span class="spacer"></span><button class="btn primary" id="xpr" disabled>Praticar estas questões</button></div></div>
-  <div id="xlist"></div>`;
-  const disc = k => idx.disc.find(d => d.k === k);
-  const fill = () => {
-    const d = disc(F.d); const s = $('#xS');
-    s.innerHTML = `<option value="">Todos os assuntos</option>` + (d ? d.subs.map(([n, c], i) => `<option value="${i}">${esc(n)} (${c})</option>`).join('') : '');
-    s.disabled = !d; s.value = F.s;
-  };
-  const bind = (id, k, ev = 'onchange') => { const el = $(id); el.value = F[k]; el[ev] = async () => { F[k] = el.value; if (k === 'd') { F.s = ''; XT.lim = 150; fill(); } if (k !== 'ord') XT.lim = 150; await draw(); }; };
-  bind('#xD', 'd'); bind('#xS', 's'); bind('#xL', 'lv'); bind('#xSt', 'st'); bind('#xQ', 'q', 'oninput'); bind('#xO', 'ord');
-  fill();
-  let rows = [];
-  async function draw() {
-    const el = $('#xlist');
-    $('#xfil').hidden = !F.d;
-    if (!F.d) {
-      rows = []; $('#xcnt').textContent = ''; $('#xpr').disabled = true;
-      el.innerHTML = groups.map(([lab, L]) => `<h3 class="xgh">${lab}</h3><div class="xdiscs">${L.map(d => { const p = xProg(d.k), n = Object.keys(p).length; return `<button class="xdisc" data-d="${d.k}"><span>${esc(d.n)}</span><span class="tiny faint">${n ? `${n.toLocaleString('pt-BR')} de ` : ''}${d.c.toLocaleString('pt-BR')}</span></button>`; }).join('')}</div>`).join('');
-      el.querySelectorAll('[data-d]').forEach(b => b.onclick = async () => { F.d = b.dataset.d; F.s = ''; $('#xD').value = F.d; fill(); await draw(); });
-      if (await xSyncAll() && !F.d && CUR === 'banco' && XT.on) draw();
-      return;
-    }
-    el.innerHTML = '<div class="rskel"></div><div class="rskel"></div><div class="rskel"></div>';
-    let D; try { D = await xLoad(F.d); } catch (e) { el.innerHTML = `<div class="notice">Não foi possível abrir esta disciplina agora. Tente de novo.</div>`; return; }
-    if (F.d !== D.k || CUR !== 'banco' || !XT.on) return;
-    const p = xProg(F.d), q = F.q.trim().toLowerCase();
-    rows = D.q.filter(x => (F.s === '' || x.s === +F.s) && (F.lv === '' || x.lv === +F.lv) &&
-      (!F.st || (F.st === 'new' ? !p[x.id] : F.st === 'wrong' ? p[x.id] && !p[x.id][1] : p[x.id] && p[x.id][1])) && (!q || xLow(x).includes(q)));
-    if (F.ord === 'rnd') { rows = rows.slice(); for (let i = rows.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [rows[i], rows[j]] = [rows[j], rows[i]]; } }
-    const done = D.q.filter(x => p[x.id]), ok = done.filter(x => p[x.id][1]).length;
-    $('#xcnt').innerHTML = `${rows.length.toLocaleString('pt-BR')} questões${done.length ? ` · você fez ${done.length.toLocaleString('pt-BR')} desta disciplina e acertou ${pct(ok / done.length)}` : ''}`;
-    $('#xpr').disabled = !rows.length;
-    const shown = rows.slice(0, XT.lim);
-    el.innerHTML = rows.length ? `<div class="card" style="padding:0;max-height:70vh;overflow:auto"><table><thead><tr><th>Questão</th><th class="hide-sm">Assunto</th><th>Nível</th><th>Você</th></tr></thead><tbody>${shown.map(x => { const s = p[x.id]; return `<tr class="click" data-id="${x.id}">
-      <td><div class="xrow-t">${esc(xFirst(x))}</div>${x.img ? '<span class="tiny faint">com imagem</span>' : ''}</td><td class="small hide-sm">${esc(D.subs[x.s])}</td>
-      <td class="small">${x.lv >= 0 ? XLV[x.lv] : '—'}</td><td style="white-space:nowrap">${s ? `<span class="chip ${s[1] ? 'good' : 'bad'}">${s[1] ? '✓' : '✗'} ${s[3] || 1}×</span>` : ''}</td></tr>`; }).join('')}</tbody></table>
-      ${rows.length > shown.length ? `<div style="padding:10px;text-align:center"><button class="btn ghost" id="xmore">Mostrar mais ${Math.min(150, rows.length - shown.length)}</button></div>` : ''}</div>`
-      : `<div class="empty">Nenhuma questão com esses filtros.</div>`;
-    el.querySelectorAll('tr[data-id]').forEach(tr => tr.onclick = () => xOpen(F.d, rows.map(r => r.id), tr.dataset.id));
-    const mo = $('#xmore'); if (mo) mo.onclick = () => { XT.lim += 150; draw(); };
-  }
-  $('#xpr').onclick = () => { if (rows.length) xOpen(F.d, rows.map(r => r.id), rows[0].id); };
-  await draw();
-}
-
 /* ---------- resolver ---------- */
-function xOpen(k, queue, id) {
-  XT.run = { k, queue, i: Math.max(0, queue.indexOf(id)), sel: null, cut: [], done: false };
+/* queue: [[disciplina, id], ...] — pode misturar disciplinas */
+function xOpen(queue, start = 0, back = 'questoes') {
+  if (!queue.length) return;
+  XT.run = { queue, i: Math.max(0, start), sel: null, cut: [], done: false, back };
   go('xq');
 }
-MTITLE.xq = 'Questão extra';
+MTITLE.xq = 'Questão de graduação';
 VIEWS.xq = () => {
-  const R = XT.run; if (!R || !XT.data[R.k]) { go('banco'); return; }
-  document.querySelectorAll('[data-go="banco"]').forEach(b => b.classList.add('on'));
+  const R = XT.run; if (!R || !R.queue.length || !XT.data[R.queue[R.i][0]]) { go('questoes'); return; }
+  document.querySelectorAll('[data-go="questoes"]').forEach(b => b.classList.add('on'));
   xRender();
 };
 function xRender() {
-  const R = XT.run, D = XT.data[R.k], x = D.by[R.queue[R.i]], s = xProg(R.k)[x.id];
-  const dn = (XT.idx.disc.find(d => d.k === R.k) || {}).n || '';
+  const R = XT.run, [k, xid] = R.queue[R.i], D = XT.data[k], x = D.by[xid], s = xProg(k)[x.id];
+  const dn = (XT.idx.disc.find(d => d.k === k) || {}).n || '';
   const LL = 'ABCDE'.slice(0, x.alts.length), G = LL[x.g];
   V().innerHTML = `
-  <div class="row qbar" style="margin-bottom:10px"><button class="btn ghost" id="xback">← Banco</button><span class="faint small">Questão ${(R.i + 1).toLocaleString('pt-BR')} de ${R.queue.length.toLocaleString('pt-BR')}</span><span class="spacer"></span><span class="tiny faint">Extra · não conta para a nota</span></div>
+  <div class="row qbar" style="margin-bottom:10px"><button class="btn ghost" id="xback">← Voltar</button><span class="faint small">Questão ${(R.i + 1).toLocaleString('pt-BR')} de ${R.queue.length.toLocaleString('pt-BR')}</span><span class="spacer"></span><span class="tiny faint">Graduação · não conta para a nota</span></div>
   <div class="card xq" style="padding:18px 26px 22px">
-    <div class="qhead"><span class="chip acc">${esc(dn)}</span><span class="chip">${esc(D.subs[x.s])}</span>${x.lv >= 0 ? `<span class="chip">${XLV[x.lv]}</span>` : ''}${s ? `<span class="chip">${s[3] || 1}× respondida</span>` : ''}</div>
+    <div class="qhead"><span class="chip srcgr">Graduação</span><span class="chip">${esc(dn)} · ${esc(D.subs[x.s])}</span>${x.tg ? `<span class="chip" title="Tema da matriz do Enamed, estimado pela disciplina, pelo assunto e pelo texto">${esc(TEMAS[x.tg])} <span class="faint">(tema estimado)</span></span>` : ''}${x.lv >= 0 ? `<span class="chip">${XLV[x.lv]}</span>` : ''}${s ? `<span class="chip">${s[3] || 1}× respondida</span>` : ''}</div>
     <div class="stem">${xText(x.stem)}${x.img ? `<a href="img/extras/${x.img}" target="_blank" rel="noopener" title="Abrir a imagem em tamanho real"><img src="img/extras/${x.img}" alt="Imagem da questão"></a>` : ''}</div>
     <div class="alts">${[...LL].map((L, i) => {
       const cut = R.cut.includes(L) && !(R.done && L === G); let cls = cut ? 'cut' : '';
@@ -185,10 +106,12 @@ function xRender() {
     }).join('')}</div>
     ${R.done ? `<section class="coment" aria-label="Comentário"><div class="coment-h"><span class="coment-lab">Comentário</span><span class="coment-tag">${R.sel && R.sel !== G ? `Gabarito ${G} · você marcou ${R.sel}` : `Gabarito ${G}`}</span></div>${x.com ? xText(x.com) : '<p class="faint">Esta questão não tem comentário.</p>'}</section>` : ''}
     <div class="row" style="margin-top:14px">${!R.done ? `<button class="btn primary" id="xok" ${R.sel ? '' : 'disabled'}>Confirmar resposta</button><button class="btn ghost" id="xskip">Pular</button>`
-      : `<button class="btn primary" id="xnext">${R.i + 1 < R.queue.length ? 'Próxima questão →' : 'Voltar ao banco'}</button>`}</div>
+      : `<button class="btn primary" id="xnext">${R.i + 1 < R.queue.length ? 'Próxima questão →' : 'Fim da sessão'}</button>`}</div>
+    ${R.done && x.tg && typeof temaLinksHTML === 'function' ? temaLinksHTML(x.tg, 'gr') : ''}
     <div class="tiny faint xkeys" style="margin-top:10px">Atalhos: <kbd>A</kbd>–<kbd>${LL.slice(-1)}</kbd> escolhe · <kbd>Shift</kbd>+letra corta · <kbd>Enter</kbd> confirma e avança</div>
   </div>`;
-  $('#xback').onclick = () => go('banco');
+  $('#xback').onclick = () => go(R.back || 'questoes');
+  if (typeof bindTemaLinks === 'function') bindTemaLinks(V());
   V().querySelectorAll('.alt').forEach(b => b.onclick = ev => { if (R.done) return; if (ev.target.closest('.scis')) return; xPick(b.dataset.l); });
   V().querySelectorAll('.scis').forEach(b => b.onclick = ev => { ev.stopPropagation(); xCut(b.dataset.cut); });
   if ($('#xok')) $('#xok').onclick = xConfirm;
@@ -200,18 +123,18 @@ function xPick(L) { const R = XT.run; R.cut = R.cut.filter(c => c !== L); R.sel 
 function xCut(L) { const R = XT.run; R.cut = R.cut.includes(L) ? R.cut.filter(c => c !== L) : [...R.cut, L]; if (R.sel === L && R.cut.includes(L)) R.sel = null; xRender(); }
 function xConfirm() {
   const R = XT.run; if (!R.sel || R.done) return;
-  const x = XT.data[R.k].by[R.queue[R.i]], ok = R.sel === 'ABCDE'[x.g];
-  xRecord(R.k, x.id, R.sel, ok); R.done = true; R.ok = ok; R.fx = true; xRender();
+  const [k, xid] = R.queue[R.i], x = XT.data[k].by[xid], ok = R.sel === 'ABCDE'[x.g];
+  xRecord(k, x.id, R.sel, ok); R.done = true; R.ok = ok; R.fx = true; xRender();
   const c = V().querySelector('.coment'); if (c && innerWidth < 980) setTimeout(() => c.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'nearest' }), 120);
 }
 function xNext() {
   const R = XT.run;
-  if (R.i + 1 >= R.queue.length) { go('banco'); return; }
+  if (R.i + 1 >= R.queue.length) { go(R.back || 'questoes'); return; }
   transitionView(() => { R.i++; R.sel = null; R.cut = []; R.done = false; xRender(); window.scrollTo(0, 0); });
 }
 document.addEventListener('keydown', e => {
   if (CUR !== 'xq' || !XT.run || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.ctrlKey || e.metaKey || e.altKey) return;
-  const R = XT.run, x = XT.data[R.k] && XT.data[R.k].by[R.queue[R.i]]; if (!x) return;
+  const R = XT.run, q = R.queue[R.i], x = q && XT.data[q[0]] && XT.data[q[0]].by[q[1]]; if (!x) return;
   const k = e.key.toUpperCase(), LL = 'ABCDE'.slice(0, x.alts.length);
   if (!R.done && k.length === 1 && LL.includes(k)) { e.preventDefault(); e.shiftKey ? xCut(k) : xPick(k); }
   else if (e.key === 'Enter') { e.preventDefault(); R.done ? xNext() : xConfirm(); }

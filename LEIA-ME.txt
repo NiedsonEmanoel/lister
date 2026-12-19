@@ -7,28 +7,46 @@ Como abrir
 2. No site: envie a pasta inteira para niedsonemanoel.com.br/med (substituindo a versão anterior).
 3. No computador: dê dois cliques em index.html. Funciona sem internet, mas o login fica desligado.
 
+Menu (desde 18/12/2026)
+  Estudar: Hoje · Questões · Simulados    Planejar: Calendário · Nota de corte    Acompanhar: Estatísticas · Ranking
+  Configurações fica no pé do menu. O rodapé mostra só o nível, a conta e o tema (claro, escuro, automático).
+  O modo daltônico fica em Configurações.
+
 Telas principais
 - Hoje (piloto automático): um botão "Começar" com as questões do dia. O app escolhe revisões vencidas e
   questões novas sozinho. Primeiro dia = nivelamento de 20 questões. Meta cumprida = "Volte amanhã".
+- Questões: três abas.
+  Banco: um banco só, com quatro fontes no topo (Tudo, Enamed, Revalida, Graduação). A língua comum são os 42 temas
+  da matriz do Enamed. Com um tema escolhido em "Tudo", aparecem três seções nesta ordem: Enamed (com TRI, muda a nota),
+  Revalida (sem TRI) e Graduação (bônus). "Praticar" faz primeiro as oficiais e depois continua na graduação do tema.
+  Listas: as listas inteligentes (erradas, essenciais, sem certeza, hora de revisar...).
+  Por tempo: monta uma sessão pelo tempo disponível e mostra os temas por prioridade.
+- Depois de responder qualquer questão, o painel mostra quantas questões do mesmo tema existem em cada fonte,
+  com atalho para abrir no banco. O mesmo atalho aparece em Estatísticas > Por tema > Ver detalhes.
+- "Estudar este tema" (Hoje, Estatísticas, Por tempo): faz as oficiais do tema e, ao terminar, oferece seguir com até
+  20 questões de graduação do mesmo tema. Se as oficiais estiverem em dia, vai direto para a graduação.
+- Graduação: 50.205 questões de outras fontes (graduação inteira), em 44 disciplinas, com comentário.
+  45.147 ganharam um tema da matriz do Enamed (regras por disciplina e assunto + classificador treinado nas questões do
+  Enamed e do Revalida; aparece como "tema estimado"). 5.058 ficaram sem tema (ciclo básico, oftalmologia, otorrino...)
+  e aparecem só pela disciplina.
+  Não mudam a nota TRI, o plano do dia, as estatísticas, as conquistas nem o ranking.
+  Arquivos: pasta extras/ (um .json por disciplina + index.json com contagens por tema) e imagens em img/extras/ (1.614, WebP).
+  O app só baixa as disciplinas necessárias. O progresso fica no aparelho e na nuvem (users/{uid}/extras/{disciplina}).
+  Na conversão saíram 2.453 duplicadas, 61 com gabarito inválido, 2 com alternativa vazia e 33 cuja imagem não existe mais.
+  Só abre pelo site (o navegador bloqueia a leitura dos .json quando o index.html é aberto direto do computador).
+- Simulados: a prova inteira, com correção no final.
 - Calendário: questões planejadas por dia (revisões agendadas pelo FSRS + novas), dias feitos, folgas e a data da prova.
 - Nota de corte: corte do último aprovado em cada programa do Enare 2025/2026 (1.080 programas), por especialidade,
   estado, cidade e modalidade (ampla, PNP, PCD), com a lista de espera e a sua chance. O programa escolhido vira a sua meta.
-- Banco de questões > Extras: 50.205 questões de outras fontes (graduação inteira), em 44 disciplinas, com comentário.
-  Ficam separadas do Enamed: não mudam a nota TRI, o plano do dia, as estatísticas, as conquistas nem o ranking.
-  Arquivos: pasta extras/ (um .json por disciplina + index.json) e imagens em img/extras/ (1.614, em WebP).
-  O app só baixa a disciplina que o aluno abre. O progresso fica no aparelho e na nuvem (users/{uid}/extras/{disciplina}).
-  Na conversão saíram 2.453 duplicadas, 61 com gabarito inválido, 2 com alternativa vazia e 33 cuja imagem não existe mais na origem.
-  Só abre pelo site (o navegador bloqueia a leitura dos .json quando o index.html é aberto direto do computador).
-- Estatísticas: uma tela só, em "Mais opções" no menu, com três abas no topo: Desempenho, Por tema e Top 10%.
-- Ranking: pontos da semana, pontos totais, nota estimada e sequência de dias. Todo aluno com conta entra sozinho, logo
-  depois do login. O apelido padrão é o primeiro nome com a inicial do último sobrenome (ex.: "Niedson B."); sem nome na conta,
-  vira "Estudante" e 4 letras. Para trocar o apelido: Configurações > Apelido no ranking. Não há opção de sair.
-  Aparecem só apelido, nível, pontos, sequência, número de conquistas e nota estimada.
-- Conquistas: 20 medalhas (bronze, prata e ouro) e níveis de Calouro a Chefe de serviço. Pontos: 10 por questão respondida,
-  mais 5 se acertar; 25 por dia de estudo com a meta cumprida; 100 por simulado terminado. Tudo é calculado no aparelho.
-- No celular: barra de cima com o nome da tela e o botão Menu (abre todas as telas); barra de baixo com Hoje, Questões,
-  Simulados, Ranking e Mais. Tabelas largas viram fichas em telas estreitas.
-- Tema claro, escuro ou automático e modo daltônico.
+- Estatísticas: abas Desempenho, Por tema e Top 10%.
+- Ranking: abas Ranking e Conquistas. Pontos da semana, pontos totais, nota estimada e sequência de dias. Todo aluno com
+  conta entra sozinho. O apelido padrão é o primeiro nome com a inicial do último sobrenome (ex.: "Niedson B."); sem nome
+  na conta, vira "Estudante" e 4 letras. Para trocar: Configurações > Apelido no ranking. Não há opção de sair.
+  Conquistas: 20 medalhas e níveis de Calouro a Chefe de serviço. Pontos: 10 por questão do Enamed ou Revalida, mais 5 se
+  acertar; 25 por dia com a meta cumprida; 100 por simulado terminado.
+- No celular: barra de cima com o nome da tela e o botão Menu; barra de baixo com Hoje, Questões, Simulados, Ranking e Mais.
+  Tabelas largas viram fichas em telas estreitas.
+- Links antigos continuam funcionando: banco, listas, estudo livre, conquistas, desempenho, temas e top 10% abrem a aba certa.
 
 Conta e sincronização (Firebase, projeto eneimed)
 O app só abre com conta. Quem não está logado vê a tela inicial, com "Criar conta" e "Entrar" (Google ou e-mail/senha).

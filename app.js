@@ -355,9 +355,9 @@ function groupedBars(el, rows, series) {
 /* ---------------- Roteamento ---------------- */
 const VIEWS = {};
 let CUR = 'hoje';
-const VALIAS = { painel: 'estat', temas: 'estat', top: 'estat', metodo: 'hoje' };
+const VALIAS = { metodo: 'hoje' }; /* nav.js acrescenta as abas: subtela -> [tela, aba] */
 function go(v, arg) {
-  if (VALIAS[v]) { if (VALIAS[v] === 'estat') arg = v; v = VALIAS[v]; }
+  const al = VALIAS[v]; if (al) { if (Array.isArray(al)) { if (arg === undefined) arg = al[1]; v = al[0]; } else v = al; }
   const run = () => { CUR = v; document.querySelectorAll('.navbtn,.tabbtn').forEach(b => b.classList.toggle('on', b.dataset.go === v)); setMTitle(v); hideTip(); hlbar.style.display = 'none'; window.scrollTo(0, 0); VIEWS[v](arg); moveNavInd(); };
   transitionView(run);
 }
@@ -365,7 +365,7 @@ function transitionView(run) {
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const view = V();
   const mark = () => { view.classList.remove('enter'); void view.offsetWidth; view.classList.add('enter'); clearTimeout(view._t); view._t = setTimeout(() => view.classList.remove('enter'), 1100); };
-  if (!reduce && document.startViewTransition && BOOTED) document.startViewTransition(() => { run(); mark(); });
+  if (!reduce && document.startViewTransition && BOOTED) { const vt = document.startViewTransition(() => { run(); mark(); }); for (const k of ['ready', 'finished', 'updateCallbackDone']) if (vt[k]) vt[k].catch(() => {}); }
   else { run(); if (!reduce) mark(); }
 }
 document.querySelectorAll('.navbtn').forEach(b => b.addEventListener('click', () => go(b.dataset.go)));
@@ -378,7 +378,7 @@ function setMTitle(v) {
 }
 function updateSide() {
   const m = MODEL; if (!m) return;
-  $('#sideMini').innerHTML = m.nScored ? `Sua nota hoje <b data-count="${nota(m.theta)}" data-dec="1" data-key="side">${fmt(nota(m.theta))}</b><br>${m.nScored} questões · θ ${fmt(m.theta, 2)}` : 'Responda questões para ver sua nota.';
+  $('#sideMini').innerHTML = ''; /* o rodapé do menu mostra só o nível (jogo.js) */
 }
 let VROOT = null; /* Estatísticas desenha as subtelas dentro de #estBody */
 const V = () => VROOT || $('#view');
@@ -853,38 +853,7 @@ document.addEventListener('keydown', e => {
 
 /* ---------------- BANCO ---------------- */
 let BF = { ed: '', area: '', tema: '', st: '', q: '', sort: 'cad', dir: 1 };
-VIEWS.banco = () => {
-  V().innerHTML = `<h1>Banco de questões</h1><p class="sub">As 300 questões do Enamed (2025, 2026 e reaplicação de 2026), com gabarito definitivo, parâmetros TRI e estatísticas dos ${(D.FORMS.e25.n + D.FORMS.e26.n + D.FORMS.r26.n).toLocaleString('pt-BR')} participantes${RV.ITEMS.length ? `, e mais ${RV.ITEMS.length} questões do Revalida (${RV.EDS[0].name.replace('Revalida ', '')} a ${RV.EDS[RV.EDS.length - 1].name.replace('Revalida ', '')}) com gabarito definitivo. As do Revalida não têm TRI oficial e não mudam sua nota; área e tema delas foram estimados automaticamente` : ''}.</p>
-  <div class="filters">
-    <select id="fEd"><option value="">Todas as provas</option><option value="EN">Só Enamed</option><option value="RV">Só Revalida</option>${Object.entries(ED_NAME).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>
-    <select id="fArea"><option value="">Todas as áreas</option>${Object.entries(AREAS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>
-    <select id="fTema"><option value="">Todos os temas</option>${Object.entries(TEMAS).sort((a, b) => a[1].localeCompare(b[1])).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>
-    <select id="fSt"><option value="">Qualquer situação</option><option value="new">Não respondidas</option><option value="wrong">Erradas na última tentativa</option><option value="right">Certas na última tentativa</option><option value="key">Questões essenciais</option><option value="flag">Marcadas para revisar</option><option value="duv">Acertos sem certeza</option><option value="certerr">Erros com certeza</option><option value="hl">Com marca-texto ou anotação</option><option value="anul">Anuladas</option></select>
-    <input type="text" id="fQ" placeholder="Buscar no enunciado…" style="flex:1;min-width:180px">
-    <select id="fSort"><option value="cad">Ordem: edição e caderno</option><option value="b">Nível da questão</option><option value="fit">Sua chance de acerto</option><option value="top">Acerto do top 10%</option><option value="gap">O que mais separa o top 10%</option><option value="pri">Prioridade para você</option></select>
-  </div>
-  <div class="row" style="margin-bottom:8px"><span id="cnt" class="small muted"></span><span class="spacer"></span><button class="btn primary" id="pr">Praticar estas questões</button></div>
-  <div class="card" style="padding:0;max-height:70vh;overflow:auto"><table><thead><tr><th>Questão</th><th>Tema</th><th class="num hide-sm" title="Nota em que a chance de acertar é de 50%">Nível</th><th class="num hide-sm">Sua chance</th><th class="num" title="Acerto entre todos os candidatos">Nacional</th><th class="num">Top 10%</th><th>Você</th></tr></thead><tbody id="tb"></tbody></table></div>`;
-  const set = (id, k) => { const el = $(id); el.value = BF[k]; el.oninput = () => { BF[k] = el.value; draw(); }; };
-  set('#fEd', 'ed'); set('#fArea', 'area'); set('#fTema', 'tema'); set('#fSt', 'st'); set('#fQ', 'q'); set('#fSort', 'sort');
-  let rows = [];
-  function draw() {
-    const q = BF.q.trim().toLowerCase();
-    rows = ITEMS.filter(i => (!BF.ed || i.ed === BF.ed || (BF.ed === 'EN' && !i.rv) || (BF.ed === 'RV' && i.rv)) && (!BF.area || i.area == BF.area) && (!BF.tema || temaOf(i) === BF.tema) &&
-      (!q || (i.stem.join(' ') + ' ' + Object.values(i.alts).join(' ')).toLowerCase().includes(q)) && stFilter(i));
-    const key = { cad: i => ED_ORDER.indexOf(i.ed) * 1000 + i.pos, b: i => i.b ?? 99, fit: i => -(i.b != null ? pr(MODEL.theta, i.b) : -1), top: i => -(i.p_top10 ?? -1), gap: i => -((i.p_top10 ?? 0) - (i.p_all ?? 0)), pri: i => -itemPriority(i) }[BF.sort];
-    rows.sort((a, b) => key(a) - key(b));
-    $('#cnt').textContent = `${rows.length} questões`;
-    $('#tb').innerHTML = rows.map(i => { const s = MODEL.st[i.id]; return `<tr class="click" data-id="${i.id}"><td><b>${ED_SHORT[i.ed]}</b> · Q${i.pos}${i.status !== 'ok' ? ` <span class="chip ${i.status === 'anulada' ? 'bad' : 'warn'}">${i.status}</span>` : ''}${isKey(i) ? ' <span class="chip acc">★</span>' : ''}</td>
-      <td>${esc(i.tema)}<div class="tiny faint" style="max-width:420px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(firstText(i))}</div></td>
-      <td class="num hide-sm">${i.b != null ? nivelTxt(i.b) : '—'}</td><td class="num hide-sm">${i.b != null ? pct(pr(MODEL.theta, i.b)) : '—'}</td><td class="num">${pct(i.p_all)}</td><td class="num">${pct(i.p_top10)}</td>
-      <td style="white-space:nowrap">${s ? `<span class="chip ${s.lastCorrect ? 'good' : 'bad'}">${s.lastCorrect ? '✓' : '✗'} ${s.n}×</span>` : ''}${s && s.lastConf && s.lastConf !== 'certeza' ? ` <span class="chip warn" title="Última resposta com ${CONF_SH[s.lastConf]}">?</span>` : ''}${S.marks[i.id]?.flag ? ' ⚑' : ''}${hasHl(i.id) ? ' <span class="hl hl-y" title="Tem marca-texto">&nbsp;✎&nbsp;</span>' : ''}</td></tr>`; }).join('');
-    $('#tb').querySelectorAll('tr').forEach(tr => tr.onclick = () => openPractice(rows.map(r => r.id), tr.dataset.id));
-  }
-  function stFilter(i) { const s = MODEL.st[i.id]; switch (BF.st) { case 'new': return !s && i.gab; case 'wrong': return s && !s.lastCorrect; case 'right': return s && s.lastCorrect; case 'key': return isKey(i); case 'flag': return !!S.marks[i.id]?.flag; case 'duv': return s && s.lastCorrect && s.lastConf && s.lastConf !== 'certeza'; case 'certerr': return s && !s.lastCorrect && (s.lastConf || 'certeza') === 'certeza'; case 'hl': return hasHl(i.id) || !!(S.marks[i.id]?.note || '').trim(); case 'anul': return i.status === 'anulada'; default: return true; } }
-  $('#pr').onclick = () => { const ids = rows.filter(i => i.gab).map(i => i.id); if (ids.length) openPractice(ids, ids[0]); };
-  draw();
-};
+/* VIEWS.banco: banco.js (Enamed, Revalida e graduação juntos) */
 
 /* ---------------- LISTAS ---------------- */
 VIEWS.listas = () => {
@@ -1033,14 +1002,15 @@ VIEWS.temas = () => {
     <td class="num">${low || t.gapv == null ? '—' : `<span class="${t.gapv > 0.1 ? 'delta-down' : t.gapv < 0 ? 'delta-up' : ''}">${sgn(t.gapv * 100, 0)}</span>`}</td><td class="num hide-sm">${dueTxt}</td><td class="num"><b>${fmt(t.gain * 100, 0)}</b></td>
     <td style="white-space:nowrap"><button class="btn ghost" data-why="${t.code}">Ver detalhes</button> <button class="btn" data-tema="${t.code}">Estudar</button></td></tr>`; }).join('')}</tbody></table></div><p class="tiny faint">Áreas: CM Clínica Médica · Ped Pediatria · Cir Cirurgia Geral · GO Ginecologia e Obstetrícia · MFC Medicina de Família e Comunidade · SC Saúde Coletiva · SM Saúde Mental.</p>
   <div class="accd" id="whyWrap"><div><div class="card" id="why" style="margin-top:14px"></div></div></div>`;
-  V().querySelectorAll('th[data-k]').forEach(th => th.onclick = () => { GS = { k: th.dataset.k, d: GS.k === th.dataset.k ? -GS.d : -1 }; VIEWS.estat('temas'); });
+  V().querySelectorAll('th[data-k]').forEach(th => th.onclick = () => { GS = { k: th.dataset.k, d: GS.k === th.dataset.k ? -GS.d : -1 }; VIEWS.temas(); });
   V().querySelectorAll('[data-tema]').forEach(b => b.onclick = () => studyTema(b.dataset.tema));
   V().querySelectorAll('[data-why]').forEach(b => b.onclick = () => {
     const t = m.temas[b.dataset.why]; const el = $('#why'); $('#whyWrap').classList.add('open');
     el.innerHTML = `<h2>${esc(t.name)}: por que esta prioridade</h2><div class="grid g2"><div>${reasonsFor(t).map(reasonHTML).join('')}</div>
     <div><table><tbody>${[['Distância para o top 10%', 'gap', m.W.gap], ['Tempo sem revisão', 'forget', m.W.forget], ['Peso na prova', 'weight', m.W.weight], ['Potencial de evolução', 'zone', m.W.zone]].map(([l, k, w]) => `<tr><td>${l}</td><td class="num">${fmt((t.f[k] || 0) * 100, 0)}</td><td class="num faint">× ${fmt(w * 100, 0)}%</td><td class="num"><b>${fmt((t.f[k] || 0) * w * 100, 1)}</b></td></tr>`).join('')}
     <tr><td><b>Prioridade</b></td><td></td><td></td><td class="num"><b>${fmt(t.gain * 100, 1)}</b></td></tr></tbody></table>
-    <p class="tiny faint">Proficiência no tema: θ ${fmt(t.th, 2)} (geral: ${fmt(m.theta, 2)}). ${t.avail} questões disponíveis para estudar.</p></div></div>`;
+    <p class="tiny faint">Proficiência no tema: θ ${fmt(t.th, 2)} (geral: ${fmt(m.theta, 2)}). ${t.avail} questões disponíveis para estudar.</p></div></div>${typeof temaLinksHTML === 'function' ? temaLinksHTML(t.code) : ''}`;
+    if (typeof bindTemaLinks === 'function') bindTemaLinks(el);
     setTimeout(() => el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'nearest' }), 120);
   });
 };
@@ -1071,25 +1041,6 @@ VIEWS.top = () => {
   const y = '2026'; const qs = ['CO_RS_I7', 'CO_RS_I6', 'CO_RS_I2'];
   $('#perc').innerHTML = qs.map(c => { const q = P[y][c]; return `<h3 style="margin-top:10px">${q.label} <span class="faint" style="font-weight:400">(2026)</span></h3><table><tbody>${Object.entries(q.cats).map(([k, l]) => `<tr><td class="small">${l}</td><td class="num small">${pct(q.top10[k])}</td><td class="num small faint">${pct(q.all[k])}</td></tr>`).join('')}</tbody></table>`; }).join('') + `<p class="tiny faint">Primeira coluna: top 10%. Segunda: todos os participantes. Respostas ao questionário do INEP aplicado junto com a prova.</p>`;
 };
-
-/* ---------------- ESTATÍSTICAS (desempenho, temas e top 10% numa tela) ---------------- */
-const EST_TABS = { painel: 'Desempenho', temas: 'Por tema', top: 'Top 10%' };
-let ESTTAB = 'painel';
-VIEWS.estat = tab => {
-  if (tab && EST_TABS[tab]) ESTTAB = tab;
-  V().innerHTML = `<h1>Estatísticas</h1>
-  <div class="pill-toggle esttabs" id="esttabs" role="tablist">${Object.entries(EST_TABS).map(([k, l]) => `<button role="tab" data-t="${k}" aria-selected="${k === ESTTAB}" class="${k === ESTTAB ? 'on' : ''}">${l}</button>`).join('')}</div>
-  <div id="estBody"></div>`;
-  slidePills(V());
-  V().querySelectorAll('#esttabs button').forEach(b => b.onclick = () => { if (b.dataset.t !== ESTTAB) { VIEWS.estat(b.dataset.t); window.scrollTo(0, 0); } });
-  const body = $('#estBody');
-  VROOT = body;
-  try { EST_VIEWS[ESTTAB](); } finally { VROOT = null; }
-  const h = body.querySelector('h1'); if (h) h.remove();
-  runCounts(body); slidePills(body);
-};
-const EST_VIEWS = { painel: VIEWS.painel, temas: VIEWS.temas, top: VIEWS.top };
-['painel', 'temas', 'top'].forEach(k => { VIEWS[k] = () => VIEWS.estat(k); });
 
 /* ---------------- CONFIG / BACKUP ---------------- */
 VIEWS.config = () => {
@@ -1142,7 +1093,7 @@ async function setCvd(on) {
   toast(on ? 'Modo daltônico ligado: azul = certo, laranja = errado, cinza = dúvida' : 'Cores padrão de volta');
   if (CUR === 'pratica') renderQ(); else if (CUR === 'sim') renderSim(); else if (CUR === 'simres' && SIM) renderSimResult(SIM.sim); else if (VIEWS[CUR]) VIEWS[CUR]();
 }
-document.getElementById('cvdTog').onclick = () => setCvd(!S.meta.cvd);
+{ const ct = document.getElementById('cvdTog'); if (ct) ct.onclick = () => setCvd(!S.meta.cvd); }
 function rerenderCurrent() { if (CUR === 'pratica') renderQ(); else if (CUR === 'sim') renderSim(); else if (CUR === 'simres' && SIM) renderSimResult(SIM.sim); else if (VIEWS[CUR]) VIEWS[CUR](); }
 async function setTheme(t) { await setMeta('theme', t); applyTheme(); rerenderCurrent(); }
 document.querySelectorAll('.themetog [data-th]').forEach(b => b.onclick = () => setTheme(b.dataset.th));
@@ -1153,7 +1104,7 @@ DARKQ.addEventListener('change', () => { if ((S.meta.theme || 'light') === 'auto
   try { await DB.open(); await loadAll(); }
   catch (e) { V().innerHTML = `<div class="notice">Este navegador bloqueou o banco local (IndexedDB): ${esc(e.message || e)}. No Firefox em modo privado isso acontece; use uma janela normal.</div>`; return; }
   applyTheme(); rebuild(); go('hoje'); BOOTED = true;
-  let rzT = null, lastW = innerWidth; window.addEventListener('resize', () => { if (Math.abs(innerWidth - lastW) < 40) return; lastW = innerWidth; clearTimeout(rzT); rzT = setTimeout(() => { if (CUR === 'estat' && ESTTAB !== 'temas') VIEWS.estat(); moveNavInd(); }, 150); });
+  let rzT = null, lastW = innerWidth; window.addEventListener('resize', () => { if (Math.abs(innerWidth - lastW) < 40) return; lastW = innerWidth; clearTimeout(rzT); rzT = setTimeout(() => { if (CUR === 'estat' && typeof HUBTAB !== 'undefined' && HUBTAB.estat !== 'temas') VIEWS.estat(); moveNavInd(); }, 150); });
 })();
 
 /* ---- celular: gaveta do menu lateral, aberta pelo ícone do Lister ---- */
