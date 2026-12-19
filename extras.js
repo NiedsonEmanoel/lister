@@ -1,7 +1,7 @@
 /* Questões extras: banco à parte, carregado por disciplina só quando o aluno abre.
    Não entra na nota TRI, no plano do dia, nas estatísticas, nas conquistas nem no ranking.
    Progresso: localStorage (por conta) + Firestore em users/{uid}/extras/{disciplina}. */
-const XV = '202612182239';
+const XV = '202612182256';
 const XT = { on: false, idx: null, data: {}, f: { d: '', s: '', lv: '', st: '', q: '', ord: 'cod' }, lim: 150, prog: {}, synced: {}, run: null, err: '' };
 const XLV = ['Fácil', 'Médio', 'Difícil'];
 const XGRP = { c: 'Clínica e especialidades', b: 'Ciclo básico', m: 'Módulos da graduação' };
@@ -73,6 +73,8 @@ function xRecord(k, id, L, ok) {
 function xText(t) {
   return String(t || '').split(/\n{2,}/).map(p => `<p>${esc(p).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>')}</p>`).join('');
 }
+/* enunciado em parágrafos de texto puro (o marca-texto conta caracteres sobre este texto) */
+const xParas = x => x._p || (x._p = x.stem.replace(/\*\*/g, '').split(/\n{2,}/).map(p => p.trim()).filter(Boolean));
 const xFirst = x => x.stem.replace(/\*\*/g, '').replace(/\s+/g, ' ').slice(0, 140);
 const xLow = x => x._low || (x._low = (x.stem + ' ' + x.alts.join(' ')).toLowerCase());
 
@@ -93,26 +95,29 @@ function xRender() {
   const R = XT.run, [k, xid] = R.queue[R.i], D = XT.data[k], x = D.by[xid], s = xProg(k)[x.id];
   const dn = (XT.idx.disc.find(d => d.k === k) || {}).n || '';
   const LL = 'ABCDE'.slice(0, x.alts.length), G = LL[x.g];
+  const mid = `x:${k}:${x.id}`, hl = getMark(mid).hl || {}, paras = xParas(x);
   V().innerHTML = `
   <div class="row qbar" style="margin-bottom:10px"><button class="btn ghost" id="xback">← Voltar</button><span class="faint small">Questão ${(R.i + 1).toLocaleString('pt-BR')} de ${R.queue.length.toLocaleString('pt-BR')}</span><span class="spacer"></span><span class="tiny faint">Graduação · não conta para a nota</span></div>
   <div class="card xq" style="padding:18px 26px 22px">
     <div class="qhead"><span class="chip srcgr">Graduação</span><span class="chip">${esc(dn)} · ${esc(D.subs[x.s])}</span>${x.tg ? `<span class="chip" title="Tema da matriz do Enamed, estimado pela disciplina, pelo assunto e pelo texto">${esc(TEMAS[x.tg])} <span class="faint">(tema estimado)</span></span>` : ''}${x.lv >= 0 ? `<span class="chip">${XLV[x.lv]}</span>` : ''}${s ? `<span class="chip">${s[3] || 1}× respondida</span>` : ''}</div>
-    <div class="stem">${xText(x.stem)}${x.img ? `<a href="img/extras/${x.img}" target="_blank" rel="noopener" title="Abrir a imagem em tamanho real"><img src="img/extras/${x.img}" alt="Imagem da questão"></a>` : ''}</div>
+    ${toolsBarHTML(false, mid)}
+    <div class="stem">${paras.map((p, i) => `<p class="hlz" data-w="p${i}">${hlRender(p, hl['p' + i])}</p>`).join('')}${x.img ? `<a href="img/extras/${x.img}" target="_blank" rel="noopener" title="Abrir a imagem em tamanho real"><img src="img/extras/${x.img}" alt="Imagem da questão"></a>` : ''}</div>
     <div class="alts">${[...LL].map((L, i) => {
       const cut = R.cut.includes(L) && !(R.done && L === G); let cls = cut ? 'cut' : '';
       if (R.done) { if (L === G) cls += ' right'; else if (L === R.sel) cls += ' wrong'; } else if (L === R.sel) cls += ' sel';
       const scis = R.done ? '' : `<button class="scis" data-cut="${L}" title="${cut ? 'Desfazer corte' : 'Cortar alternativa'} (Shift + ${L})">${cut ? '↺' : '✂'}</button>`;
-      return `<div class="alt ${cls}" data-l="${L}" role="button" tabindex="0"><span class="L">${L}</span><span class="at">${esc(x.alts[i])}</span>${scis}</div>`;
+      return `<div class="alt ${cls}" data-l="${L}" role="button" tabindex="0"><span class="L">${L}</span><span class="at hlz" data-w="a${L}">${hlRender(x.alts[i], hl['a' + L])}</span>${scis}</div>`;
     }).join('')}</div>
     ${R.done ? `<section class="coment" aria-label="Comentário"><div class="coment-h"><span class="coment-lab">Comentário</span><span class="coment-tag">${R.sel && R.sel !== G ? `Gabarito ${G} · você marcou ${R.sel}` : `Gabarito ${G}`}</span></div>${x.com ? xText(x.com) : '<p class="faint">Esta questão não tem comentário.</p>'}</section>` : ''}
     <div class="row" style="margin-top:14px">${!R.done ? `<button class="btn primary" id="xok" ${R.sel ? '' : 'disabled'}>Confirmar resposta</button><button class="btn ghost" id="xskip">Pular</button>`
       : `<button class="btn primary" id="xnext">${R.i + 1 < R.queue.length ? 'Próxima questão →' : 'Fim da sessão'}</button>`}</div>
     ${R.done && x.tg && typeof temaLinksHTML === 'function' ? temaLinksHTML(x.tg, 'gr') : ''}
-    <div class="tiny faint xkeys" style="margin-top:10px">Atalhos: <kbd>A</kbd>–<kbd>${LL.slice(-1)}</kbd> escolhe · <kbd>Shift</kbd>+letra corta · <kbd>Enter</kbd> confirma e avança</div>
+    <div class="tiny faint xkeys" style="margin-top:10px">Atalhos: <kbd>A</kbd>–<kbd>${LL.slice(-1)}</kbd> escolhe · <kbd>Shift</kbd>+letra corta · <kbd>Enter</kbd> confirma e avança · <kbd>H</kbd> marca o trecho selecionado</div>
   </div>`;
   $('#xback').onclick = () => go(R.back || 'questoes');
   if (typeof bindTemaLinks === 'function') bindTemaLinks(V());
-  V().querySelectorAll('.alt').forEach(b => b.onclick = ev => { if (R.done) return; if (ev.target.closest('.scis')) return; xPick(b.dataset.l); });
+  V().querySelectorAll('.alt').forEach(b => b.onclick = ev => { if (R.done || ev.target.closest('.scis') || !getSelection().isCollapsed || hlJust()) return; xPick(b.dataset.l); });
+  bindQuestionTools(mid, xRender, null, true, w => w[0] === 'p' ? paras[+w.slice(1)] : x.alts['ABCDE'.indexOf(w.slice(1))]);
   V().querySelectorAll('.scis').forEach(b => b.onclick = ev => { ev.stopPropagation(); xCut(b.dataset.cut); });
   if ($('#xok')) $('#xok').onclick = xConfirm;
   if ($('#xskip')) $('#xskip').onclick = xNext;

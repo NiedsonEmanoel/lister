@@ -34,6 +34,11 @@ Telas principais
   O app só baixa as disciplinas necessárias. O progresso fica no aparelho e na nuvem (users/{uid}/extras/{disciplina}).
   Na conversão saíram 2.453 duplicadas, 61 com gabarito inválido, 2 com alternativa vazia e 33 cuja imagem não existe mais.
   Só abre pelo site (o navegador bloqueia a leitura dos .json quando o index.html é aberto direto do computador).
+- Marca-texto (Enamed, Revalida, simulados e graduação): quatro cores e borracha.
+  Selecione um trecho e escolha a cor na barra que aparece; ou clique numa cor para ligar a caneta e arraste no texto
+  (o realce da seleção já sai na cor da caneta; clique de novo ou Esc desliga). Clicar num destaque do enunciado abre a
+  barra para trocar a cor ou apagar. H marca a seleção com a última cor usada. "Limpar destaques" tem Desfazer.
+  Marcar um trecho dentro de uma alternativa não escolhe a alternativa. Destaques da graduação ficam salvos e sincronizados.
 - Simulados: a prova inteira, com correção no final.
 - Calendário: questões planejadas por dia (revisões agendadas pelo FSRS + novas), dias feitos, folgas e a data da prova.
 - Nota de corte: corte do último aprovado em cada programa do Enare 2025/2026 (1.080 programas), por especialidade,

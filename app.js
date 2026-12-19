@@ -417,10 +417,10 @@ function nivelBar(b) {
 
 /* ---------------- Camada de interface: microinterações ---------------- */
 let BOOTED = false;
-function toast(msg) {
+function toast(msg, ms = 2200) {
   const box = $('#toasts'); if (!box) return;
   const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; box.appendChild(t);
-  setTimeout(() => { t.classList.add('out'); t.addEventListener('animationend', () => t.remove(), { once: true }); setTimeout(() => t.remove(), 400); }, 2200);
+  setTimeout(() => { t.classList.add('out'); t.addEventListener('animationend', () => t.remove(), { once: true }); setTimeout(() => t.remove(), 400); }, ms);
 }
 const LASTV = {};
 function runCounts(root) {
@@ -665,65 +665,110 @@ function altsHTML(it, o) {
     return `<div class="alt ${cls}" data-l="${L}" role="button" tabindex="0"><span class="L">${L}</span><span class="at hlz" data-w="a${L}">${t ? hlRender(t, (o.hl || {})['a' + L]) : '<span class="faint">(ver no caderno original)</span>'}</span>${pctH}${scis}</div>`;
   }).join('');
 }
-function toolsBarHTML(orig) {
-  return `<div class="qtools"><div class="hlpick" role="group" aria-label="Cores do marca-texto" title="${orig ? 'No modo Caderno original, o marca-texto funciona nas alternativas' : 'Selecione um trecho e clique na cor'}">${Object.entries(hlNames()).map(([c, n]) => `<button class="sw hl-${c}" data-hlc="${c}" title="${n}" aria-label="Marcar em ${n.toLowerCase()}"></button>`).join('')}<button class="sw er" data-hlc="" title="Apagar destaque" aria-label="Apagar destaque">⌫</button></div><span class="spacer"></span>
+function toolsBarHTML(orig, id) {
+  const pen = HLPEN, any = id && Object.values((S.marks[id] || {}).hl || {}).some(x => x && x.length);
+  return `<div class="qtools"><div class="hlpick${pen !== null ? ' armed' : ''}" role="group" aria-label="Marca-texto">${Object.entries(hlNames()).map(([c, n]) => `<button class="sw hl-${c}" data-hlc="${c}" aria-pressed="${pen === c}" title="${n}: selecione um trecho e clique, ou clique para ligar a caneta" aria-label="Marca-texto ${n.toLowerCase()}"></button>`).join('')}<button class="sw er" data-hlc="" aria-pressed="${pen === ''}" title="Borracha: selecione um trecho e clique, ou clique para ligar" aria-label="Borracha">⌫</button></div>
+    <span class="tiny faint hlhint" id="hlhint">${hlHint(orig)}</span><span class="spacer"></span>
     <button class="btn ghost sm" id="fsMinus" title="Diminuir a letra">A−</button><button class="btn ghost sm" id="fsPlus" title="Aumentar a letra">A+</button>
-    <button class="btn ghost sm" id="hlClear" title="Apagar todos os destaques desta questão">Limpar destaques</button></div>`;
+    ${any ? '<button class="btn ghost sm" id="hlClear" title="Apagar todos os destaques desta questão">Limpar destaques</button>' : ''}</div>`;
 }
-function bindQuestionTools(id, rerender, cutApi, locked) {
+function hlHint(orig) {
+  if (HLPEN === '') return 'Borracha ligada: arraste sobre o destaque · <kbd>Esc</kbd> desliga';
+  if (HLPEN) return `Caneta ${hlNames()[HLPEN].split(' ')[0].toLowerCase()} ligada · arraste no texto · <kbd>Esc</kbd> desliga`;
+  return orig ? 'No caderno original, o marca-texto vale para as alternativas' : (matchMedia('(pointer:coarse)').matches ? 'Toque numa cor e selecione o texto' : 'Escolha uma cor e arraste no texto');
+}
+function bindQuestionTools(id, rerender, cutApi, locked, text) {
   const root = V();
   root.style.setProperty('--qfs', (S.meta.fs || 17) + 'px');
   const fsSet = async d => { await setMeta('fs', clamp((S.meta.fs || 17) + d, 13, 24)); root.style.setProperty('--qfs', S.meta.fs + 'px'); };
   if ($('#fsMinus')) $('#fsMinus').onclick = () => fsSet(-1);
   if ($('#fsPlus')) $('#fsPlus').onclick = () => fsSet(1);
-  if ($('#hlClear')) $('#hlClear').onclick = async () => { await saveMark(id, { hl: {} }); rerender(); };
-  root.querySelectorAll('[data-cut]').forEach(b => b.onclick = async ev => { ev.stopPropagation(); await cutApi.toggle(b.dataset.cut); rerender(); });
-  if (!locked) root.querySelectorAll('.alt').forEach(a => a.addEventListener('contextmenu', async ev => { ev.preventDefault(); await cutApi.toggle(a.dataset.l); rerender(); }));
-  HLCTX = { id, rerender };
+  if ($('#hlClear')) $('#hlClear').onclick = async () => { const old = getMark(id).hl; await saveMark(id, { hl: {} }); rerender(); toastUndo('Destaques apagados', async () => { await saveMark(id, { hl: old }); rerender(); }); };
+  if (cutApi) {
+    root.querySelectorAll('[data-cut]').forEach(b => b.onclick = async ev => { ev.stopPropagation(); await cutApi.toggle(b.dataset.cut); rerender(); });
+    if (!locked) root.querySelectorAll('.alt').forEach(a => a.addEventListener('contextmenu', async ev => { ev.preventDefault(); await cutApi.toggle(a.dataset.l); rerender(); }));
+  }
+  HLCTX = { id, rerender, text: text || (w => textOf(BYID[id], w)) };
+  document.body.classList.toggle('hlpen', HLPEN !== null); if (HLPEN === null) delete document.body.dataset.pen; else document.body.dataset.pen = HLPEN;
 }
-// barra flutuante do marca-texto
-let HLCTX = null;
-const hlbar = document.createElement('div'); hlbar.className = 'hlbar';
-const buildHlbar = () => { hlbar.innerHTML = Object.entries(hlNames()).map(([c, n]) => `<button data-c="${c}" title="${n}" class="sw hl-${c}"></button>`).join('') + `<button data-c="" title="Apagar destaque" class="sw er">⌫</button>`; };
+/* marca-texto: (1) selecione e escolha a cor na barra flutuante; (2) ou ligue a caneta (clique na cor) e arraste;
+   (3) clique num destaque do enunciado para trocar a cor ou apagar; H marca a seleção com a última cor usada */
+let HLCTX = null, HLPEN = null, HLJUST = 0;
+const hlJust = () => Date.now() - HLJUST < 450;   // logo depois de marcar, o clique não escolhe alternativa
+const HLVIEWS = ['pratica', 'sim', 'xq'];
+const hlbar = document.createElement('div'); hlbar.className = 'hlbar'; hlbar.setAttribute('role', 'toolbar'); hlbar.setAttribute('aria-label', 'Marca-texto');
+const buildHlbar = () => { hlbar.innerHTML = Object.entries(hlNames()).map(([c, n]) => `<button data-c="${c}" title="${n}" aria-label="${n}" class="sw hl-${c}"></button>`).join('') + `<button data-c="" title="Apagar destaque" aria-label="Apagar destaque" class="sw er">⌫</button>`; };
 buildHlbar();
 document.body.appendChild(hlbar);
 function offsetIn(container, node, off) { const rr = document.createRange(); rr.setStart(container, 0); rr.setEnd(node, off); return rr.toString().length; }
 function selContainers(r) { return [...V().querySelectorAll('.hlz')].filter(c => r.intersectsNode(c)); }
-document.addEventListener('mouseup', ev => {
-  if (hlbar.contains(ev.target)) return;
-  setTimeout(() => {
-    const sel = getSelection();
-    if (!HLCTX || !['pratica', 'sim'].includes(CUR) || !sel.rangeCount || sel.isCollapsed) { hlbar.style.display = 'none'; return; }
-    const r = sel.getRangeAt(0); if (!selContainers(r).length) { hlbar.style.display = 'none'; return; }
-    const rect = r.getBoundingClientRect();
-    hlbar.style.display = 'flex';
-    hlbar.style.left = clamp(rect.left + rect.width / 2 - 85, 8, innerWidth - 190) + 'px';
-    hlbar.style.top = (rect.top > 60 ? rect.top - 46 : rect.bottom + 8) + 'px';
-  }, 0);
-});
-hlbar.addEventListener('mousedown', e => e.preventDefault());
-document.addEventListener('mousedown', e => { if (e.target.closest && e.target.closest('[data-hlc]')) e.preventDefault(); });
-document.addEventListener('click', e => {
-  const b = e.target.closest && e.target.closest('[data-hlc]'); if (!b) return;
-  const sel = getSelection();
-  if (!HLCTX || !sel.rangeCount || sel.isCollapsed || !selContainers(sel.getRangeAt(0)).length) { toast('Selecione um trecho do texto e depois clique na cor'); return; }
-  hlbar.querySelector(`[data-c="${b.dataset.hlc}"]`).click();
-});
-let selT = null;
-document.addEventListener('selectionchange', () => { if (!matchMedia('(pointer:coarse)').matches) return; clearTimeout(selT); selT = setTimeout(() => document.dispatchEvent(new MouseEvent('mouseup')), 350); });
-hlbar.addEventListener('click', async e => {
-  const b = e.target.closest('button'); if (!b || !HLCTX) return;
-  const sel = getSelection(); if (!sel.rangeCount) return; const r = sel.getRangeAt(0);
-  const id = HLCTX.id, it = BYID[id]; const hl = Object.assign({}, getMark(id).hl || {});
-  for (const c of selContainers(r)) {
-    const w = c.dataset.w; const txt = textOf(it, w); if (!txt) continue;
-    const s = c.contains(r.startContainer) ? offsetIn(c, r.startContainer, r.startOffset) : 0;
-    const e2 = c.contains(r.endContainer) ? offsetIn(c, r.endContainer, r.endOffset) : txt.length;
-    if (e2 > s) hl[w] = hlApply(hl[w], txt.length, s, e2, b.dataset.c);
+function hlSelRange() { const sel = getSelection(); if (!HLCTX || !HLVIEWS.includes(CUR) || !sel.rangeCount || sel.isCollapsed) return null; const r = sel.getRangeAt(0); return selContainers(r).length ? r : null; }
+function hlHide() { hlbar.style.display = 'none'; }
+function hlShowAt(rect) {
+  hlbar.style.display = 'flex';
+  const w = hlbar.offsetWidth || 190;
+  hlbar.style.left = clamp(rect.left + rect.width / 2 - w / 2, 8, innerWidth - w - 8) + 'px';
+  hlbar.style.top = (rect.top > 64 ? rect.top - 50 : rect.bottom + 10) + 'px';
+}
+async function hlApplySel(c, quiet) {
+  const r = hlSelRange(); if (!r) return false;
+  const id = HLCTX.id; const hl = Object.assign({}, getMark(id).hl || {});
+  for (const ct of selContainers(r)) {
+    const w = ct.dataset.w; const txt = HLCTX.text(w); if (!txt) continue;
+    const s = ct.contains(r.startContainer) ? offsetIn(ct, r.startContainer, r.startOffset) : 0;
+    const e2 = ct.contains(r.endContainer) ? offsetIn(ct, r.endContainer, r.endOffset) : txt.length;
+    if (e2 > s) hl[w] = hlApply(hl[w], txt.length, s, e2, c);
   }
   await saveMark(id, { hl });
-  sel.removeAllRanges(); hlbar.style.display = 'none'; HLCTX.rerender(); toast(b.dataset.c ? 'Destaque salvo' : 'Destaque apagado');
+  if (c) setMeta('hlc', c);
+  HLJUST = Date.now();
+  getSelection().removeAllRanges(); hlHide(); HLCTX.rerender();
+  if (!quiet && !c) toast('Destaque apagado');
+  return true;
+}
+function hlSetPen(c) {
+  HLPEN = c; document.body.classList.toggle('hlpen', c !== null); if (c === null) delete document.body.dataset.pen; else document.body.dataset.pen = c;
+  document.querySelectorAll('.hlpick').forEach(p => { p.classList.toggle('armed', c !== null); p.querySelectorAll('[data-hlc]').forEach(b => b.setAttribute('aria-pressed', b.dataset.hlc === c)); });
+  const h = $('#hlhint'); if (h) h.innerHTML = hlHint(false);
+}
+function hlCheck(delay) {
+  setTimeout(() => {
+    const r = hlSelRange(); if (!r) { if (!hlbar.matches(':hover')) hlHide(); return; }
+    if (HLPEN !== null) { hlApplySel(HLPEN, true); return; }
+    hlShowAt(r.getBoundingClientRect());
+  }, delay);
+}
+document.addEventListener('mouseup', ev => { if (hlbar.contains(ev.target) || (ev.target.closest && ev.target.closest('.hlpick'))) return; hlCheck(0); });
+let selT = null;
+document.addEventListener('selectionchange', () => { if (!matchMedia('(pointer:coarse)').matches) return; clearTimeout(selT); selT = setTimeout(() => hlCheck(0), HLPEN !== null ? 750 : 400); });
+hlbar.addEventListener('mousedown', e => e.preventDefault());
+document.addEventListener('mousedown', e => { if (e.target.closest && e.target.closest('[data-hlc]')) e.preventDefault(); });
+/* cores da barra da questão: com trecho selecionado, marcam; sem trecho, ligam/desligam a caneta */
+document.addEventListener('click', async e => {
+  const b = e.target.closest && e.target.closest('[data-hlc]'); if (!b) return;
+  if (hlSelRange()) { await hlApplySel(b.dataset.hlc); return; }
+  hlSetPen(HLPEN === b.dataset.hlc ? null : b.dataset.hlc);
 });
+hlbar.addEventListener('click', async e => { const b = e.target.closest('button'); if (b) await hlApplySel(b.dataset.c); });
+/* clicar num destaque do enunciado abre a barra para trocar a cor ou apagar */
+document.addEventListener('click', e => {
+  const m = e.target.closest && e.target.closest('.stem mark.hl');
+  if (!m || HLPEN !== null || !HLCTX || !HLVIEWS.includes(CUR) || !getSelection().isCollapsed) return;
+  const sel = getSelection(), r = document.createRange(); r.selectNodeContents(m); sel.removeAllRanges(); sel.addRange(r);
+  hlShowAt(m.getBoundingClientRect());
+});
+document.addEventListener('keydown', e => {
+  if (!HLVIEWS.includes(CUR) || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+  if (e.key === 'Escape') { if (hlbar.style.display === 'flex') { getSelection().removeAllRanges(); hlHide(); } else if (HLPEN !== null) hlSetPen(null); return; }
+  if ((e.key === 'h' || e.key === 'H') && hlSelRange()) { e.preventDefault(); e.stopImmediatePropagation(); hlApplySel(S.meta.hlc || 'y'); }
+}, true);
+window.addEventListener('scroll', () => { if (hlbar.style.display === 'flex' && !hlSelRange()) hlHide(); }, { passive: true });
+function toastUndo(msg, undo) {
+  toast(msg, 5000);
+  const t = [...document.querySelectorAll('#toasts > *')].pop(); if (!t) return;
+  const b = document.createElement('button'); b.className = 'toastbtn'; b.textContent = 'Desfazer'; b.onclick = () => { b.disabled = true; undo(); t.remove(); };
+  t.appendChild(b);
+}
 const mmss = ms => { const s = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 setInterval(() => { const el = $('#qtime'); if (el && CUR === 'pratica' && PQ && !PQ.done) el.textContent = mmss(Date.now() - PQ.startedAt); }, 1000);
 
@@ -748,7 +793,7 @@ function renderQ() {
   <div class="qwrap"><div class="card" style="padding:18px 26px 22px">
     <div class="qhead"><span class="chip acc">${ED_NAME[it.ed]}</span><span class="chip">${it.rv ? `Questão ${it.pos}` : `Caderno 1 · Q${it.pos} <span class="faint">(caderno 2 · Q${it.pos2})</span>`}</span><span class="chip">${esc(AREAS[it.area])}${it.tema_auto ? ' <span class="faint" title="Área estimada automaticamente pelo texto da questão">(área estimada)</span>' : ''}</span>${it.rv ? (it.tg ? `<span class="chip">${esc(TEMAS[it.tg])} <span class="faint" title="Tema estimado automaticamente pelo texto da questão">(tema estimado)</span></span>` : '') : `<span class="chip">${esc(it.tema)}</span>`}
       ${it.status === 'anulada' ? '<span class="chip bad">Anulada pelo INEP</span>' : it.status === 'desajuste' ? '<span class="chip warn">Não conta para a nota</span>' : ''}${s ? `<span class="chip">${s.n}× respondida</span>` : ''}</div>
-    ${toolsBarHTML(PQ.view === 'orig')}
+    ${toolsBarHTML(PQ.view === 'orig', id)}
     ${PQ.view === 'orig' ? `<div class="orig">${it.crops.map(c => `<img src="img/${c}" alt="Recorte do caderno original">`).join('')}</div>` : `<div class="stem">${stemHTML(it, mark.hl)}</div>`}
     ${it.status === 'anulada' ? `<div class="notice" style="margin:8px 0">O INEP anulou esta questão e não há gabarito oficial. Ela fica no banco só para leitura.</div>` : ''}
     <div class="alts${PQ.fx ? ' fxwrap' : ''}">${altsHTML(it, { sel: PQ.sel, cut: PQ.cut, ans, hl: mark.hl, locked: !it.gab })}</div>
@@ -756,7 +801,7 @@ function renderQ() {
     ${!ans && it.gab ? `<div class="confrow"><span class="small muted">Como você está nesta?</span><div class="pill-toggle conf" id="conf">${Object.entries(CONF).map(([k, l], j) => `<button data-c="${k}" class="${PQ.conf === k ? 'on c-' + k : ''}" title="Atalho ${j + 1}">${l}</button>`).join('')}</div></div>` : ''}
     <div class="row" style="margin-top:14px">${!ans ? `<button class="btn primary" id="confirm" ${PQ.sel && it.gab ? '' : 'disabled'}>Confirmar resposta</button><button class="btn ghost" id="skip">Pular</button>` :
       `<button class="btn primary" id="next">${PQ.i + 1 < PQ.queue.length ? 'Próxima questão →' : 'Fim da sessão'}</button>`}</div>
-    <div class="tiny faint" style="margin-top:10px">Atalhos: <kbd>A</kbd>–<kbd>D</kbd> escolhe · <kbd>Shift</kbd>+<kbd>A</kbd>–<kbd>D</kbd> ou botão direito corta a alternativa · <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> certeza, dúvida, chute · <kbd>Enter</kbd> confirma e avança</div>
+    <div class="tiny faint" style="margin-top:10px">Atalhos: <kbd>A</kbd>–<kbd>D</kbd> escolhe · <kbd>Shift</kbd>+<kbd>A</kbd>–<kbd>D</kbd> ou botão direito corta a alternativa · <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> certeza, dúvida, chute · <kbd>Enter</kbd> confirma e avança · <kbd>H</kbd> marca o trecho selecionado</div>
   </div>
   <div class="card panel" id="side"></div></div>
   <div class="card qbar" style="margin-top:14px"><h3 style="margin:0 0 6px">Anotações</h3><textarea id="note" placeholder="Anote o que vale lembrar desta questão">${esc(mark.note || '')}</textarea></div>`;
@@ -767,7 +812,7 @@ function renderQ() {
   $('#note').onchange = async e => { await saveMark(id, { note: e.target.value }); toast('Anotação salva'); };
   V().querySelectorAll('.alt').forEach(b => b.onclick = ev => {
     if (PQ.done || !it.gab || ev.target.closest('.scis')) return;
-    if (!getSelection().isCollapsed) return; // usuário está selecionando texto para o marca-texto
+    if (!getSelection().isCollapsed || hlJust()) return; // usuário está selecionando texto para o marca-texto
     pickPractice(b.dataset.l);
   });
   bindQuestionTools(id, renderQ, { toggle: L => { if (PQ.done) return; PQ.cut = PQ.cut.includes(L) ? PQ.cut.filter(x => x !== L) : [...PQ.cut, L]; if (PQ.sel === L && PQ.cut.includes(L)) PQ.sel = null; } }, PQ.done || !it.gab);
@@ -897,7 +942,7 @@ function renderSim() {
     <div class="qhead"><span class="chip">Q${it.pos}</span>${it.status === 'anulada' ? '<span class="chip bad">Anulada</span>' : ''}<span class="spacer"></span>
       <div class="pill-toggle"><button data-v="texto" class="${SIM.view === 'texto' ? 'on' : ''}">Texto</button><button data-v="orig" class="${SIM.view === 'orig' ? 'on' : ''}">Caderno original</button></div>
       <button class="btn ${sim.doubt[it.id] ? 'doubt-on' : 'ghost'}" id="doubt" title="Atalho: M">${sim.doubt[it.id] ? '? Com dúvida' : '? Fiquei em dúvida'}</button></div>
-    ${toolsBarHTML(SIM.view === 'orig')}
+    ${toolsBarHTML(SIM.view === 'orig', it.id)}
     ${SIM.view === 'orig' ? `<div class="orig">${it.crops.map(c => `<img src="img/${c}" alt="Recorte do caderno">`).join('')}</div>` : `<div class="stem">${stemHTML(it, mark.hl)}</div>`}
     <div class="alts">${altsHTML(it, { sel: sim.answers[it.id], cut: sim.cuts[it.id] || [], ans: false, hl: mark.hl })}</div>
     <div class="row" style="margin-top:14px"><button class="btn" id="prev" ${SIM.i ? '' : 'disabled'}>← Anterior</button><span class="spacer"></span><button class="btn primary" id="nxt">${SIM.i < 99 ? 'Próxima →' : 'Revisar e entregar'}</button></div>
@@ -910,7 +955,7 @@ function renderSim() {
   const save = () => DB.put('sims', sim);
   V().querySelectorAll('.qhead .pill-toggle button').forEach(b => b.onclick = () => { SIM.view = b.dataset.v; renderSim(); });
   V().querySelectorAll('.alt').forEach(b => b.onclick = async ev => {
-    if (ev.target.closest('.scis') || !getSelection().isCollapsed) return;
+    if (ev.target.closest('.scis') || !getSelection().isCollapsed || hlJust()) return;
     await simPick(it, b.dataset.l);
   });
   bindQuestionTools(it.id, renderSim, { toggle: async L => { const c = new Set(sim.cuts[it.id] || []); c.has(L) ? c.delete(L) : c.add(L); sim.cuts[it.id] = [...c]; if (sim.answers[it.id] === L && c.has(L)) delete sim.answers[it.id]; await save(); } }, false);
