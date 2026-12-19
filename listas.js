@@ -78,7 +78,9 @@ VIEWS.listas = () => {
   sess.forEach(i => { const s = MODEL.st[i.id]; if (!s) comp.novo++; else if (!s.lastCorrect) comp.err++; else comp.rev++; });
   const top = topTemas(1)[0];
   const gw = grWrong();
+  const gflag = Object.keys(S.marks).filter(k => k.startsWith('x:') && S.marks[k].flag).map(k => { const [, d, ...r] = k.split(':'); return [d, r.join(':')]; });
   const grad = [
+    { k: 'g-flag', i: 'flag', t: 'Marcadas na graduação', d: 'As questões de graduação que você guardou para ver de novo.', n: gflag.length, run: () => openGrad(gflag) },
     { k: 'g-err', i: 'x', t: 'Erradas na graduação', d: 'Sua última resposta foi errada, em qualquer disciplina.', n: gw.length, run: () => openGrad(gw.slice(0, LBLK)) },
     ...(top ? [{ k: 'g-tema', i: 'cap', t: `Graduação de ${TEMAS[top.code]}`, d: 'Questões novas de graduação do tema que mais pode subir sua nota.', n: XT.idx && XT.idx.temas[top.code] ? Math.min(20, XT.idx.temas[top.code].c) : null, run: async () => { const q = await thenQueue({ tema: top.code }); if (q.length) xOpen(q, 0); else toast('Você já fez todas as deste tema.'); } }] : []),
   ];

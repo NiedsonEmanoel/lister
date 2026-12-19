@@ -1,7 +1,7 @@
 /* Questões extras: banco à parte, carregado por disciplina só quando o aluno abre.
    Não entra na nota TRI, no plano do dia, nas estatísticas, nas conquistas nem no ranking.
    Progresso: localStorage (por conta) + Firestore em users/{uid}/extras/{disciplina}. */
-const XV = '202612191338';
+const XV = '202612191830';
 const XT = { on: false, idx: null, data: {}, f: { d: '', s: '', lv: '', st: '', q: '', ord: 'cod' }, lim: 150, prog: {}, synced: {}, run: null, err: '' };
 const XLV = ['Fácil', 'Médio', 'Difícil'];
 const XGRP = { c: 'Clínica e especialidades', b: 'Ciclo básico', m: 'Módulos da graduação' };
@@ -103,7 +103,7 @@ function xRender() {
   const LL = 'ABCDE'.slice(0, x.alts.length), G = LL[x.g];
   const mid = `x:${k}:${x.id}`, hl = getMark(mid).hl || {}, paras = xParas(x);
   V().innerHTML = `
-  <div class="row qbar" style="margin-bottom:10px"><button class="btn ghost" id="xback">← Voltar</button><span class="faint small">Questão ${(R.i + 1).toLocaleString('pt-BR')} de ${R.queue.length.toLocaleString('pt-BR')}</span><span class="spacer"></span><span class="tiny faint">Graduação · não conta para a nota</span></div>
+  <div class="row qbar" style="margin-bottom:10px"><button class="btn ghost" id="xback">← Voltar</button><span class="faint small">Questão ${(R.i + 1).toLocaleString('pt-BR')} de ${R.queue.length.toLocaleString('pt-BR')}</span><span class="spacer"></span><span class="tiny faint xnote">Graduação · não conta para a nota</span><button class="btn ghost" id="xflag" title="Guardar em Suas marcações" aria-pressed="${!!getMark(mid).flag}">${getMark(mid).flag ? '⚑<span class="fl-t"> Marcada para revisar</span>' : '⚐<span class="fl-t"> Marcar para revisar</span>'}</button></div>
   <div class="card xq" style="padding:18px 26px 22px">
     <div class="qhead"><span class="chip srcgr">Graduação</span><span class="chip">${esc(dn)} · ${esc(D.subs[x.s])}</span>${x.tg ? `<span class="chip">${esc(TEMAS[x.tg])}</span>` : ''}${x.lv >= 0 ? `<span class="chip">${XLV[x.lv]}</span>` : ''}${s ? `<span class="chip">${s[3] || 1}× respondida</span>` : ''}</div>
     ${toolsBarHTML(false, mid)}
@@ -121,6 +121,7 @@ function xRender() {
     <div class="tiny faint xkeys" style="margin-top:10px">Atalhos: <kbd>A</kbd>–<kbd>${LL.slice(-1)}</kbd> escolhe · <kbd>Shift</kbd>+letra corta · <kbd>Enter</kbd> confirma e avança · <kbd>H</kbd> marca o trecho selecionado</div>
   </div>`;
   $('#xback').onclick = () => go(R.back || 'questoes');
+  $('#xflag').onclick = async () => { const on = !getMark(mid).flag; await saveMark(mid, { flag: on }); toast(on ? 'Guardada em Suas marcações' : 'Tirada de Suas marcações'); xRender(); };
   if (typeof bindTemaLinks === 'function') bindTemaLinks(V());
   V().querySelectorAll('.alt').forEach(b => b.onclick = ev => { if (R.done || ev.target.closest('.scis') || !getSelection().isCollapsed || hlJust()) return; xPick(b.dataset.l); });
   bindQuestionTools(mid, xRender, null, true, w => w[0] === 'p' ? paras[+w.slice(1)] : x.alts['ABCDE'.indexOf(w.slice(1))]);

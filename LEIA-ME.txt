@@ -12,6 +12,17 @@ Menu (desde 18/12/2026)
   Configurações fica no pé do menu. O rodapé mostra só o nível, a conta e o tema (claro, escuro, automático).
   O modo daltônico fica em Configurações.
 
+Página de entrada (19/12/2026)
+- Mais enxuta: título, uma frase sobre o que o app faz, um botão (Criar minha conta) e Entrar no topo.
+- Logo abaixo, uma captura real da tela Hoje (img/landing-hoje.webp).
+- "Você responde. O Lister cuida do resto." acende palavra por palavra ao rolar (desligado se o sistema pede menos movimento).
+- Três fatos curtos (nota pela TRI, lista do dia, corte do Enare em 1.080 programas) e o botão repetido no fim.
+
+Banco de questões: um modelo só (19/12/2026)
+- Filtre e toque em Praticar. Tocar numa linha abre aquela questão.
+- Para montar sua própria lista, marque a questão com ⚐: ela vai para Suas marcações (Questões › Listas).
+- Saíram as caixas de seleção e os botões "Praticar só estas".
+
 Revisão geral de UI/UX (19/12/2026)
 - Hoje: um botão principal (Começar), com "ou escolha o que estudar" ao lado. Cartão de sequência em destaque (chama,
   dias seguidos, o que falta para mantê-la hoje, recorde, nível, nota e meta). Com a meta cumprida, mostra o que vence
@@ -29,6 +40,11 @@ Revisão geral de UI/UX (19/12/2026)
 - Banco no celular: cada questão numa linha compacta (prova e número, tema com trecho, sua situação).
 - Estatísticas > Por tema: a tabela cabe na tela (Confiabilidade e Top 10% só em telas largas); Detalhes rola até o painel.
 - Praticar tudo no banco: depois das oficiais, segue com um bloco de 20 de graduação.
+- Banco: um único jeito de praticar. O filtro define as questões e o botão Praticar (no topo) faz todas, oficiais
+  primeiro e, em "Tudo", mais um bloco de 20 de graduação. Clicar numa linha abre aquela questão dentro da lista.
+  Para escolher a dedo, use o ⚐ na linha: a questão vai para Suas marcações (Questões › Listas), que tem o próprio
+  Praticar. Vale para a graduação ("Marcadas na graduação"; a questão de graduação também tem o botão Marcar).
+  Filtros com rótulo em cima no computador.
 - Tela de entrada: o app por trás não rola mais.
 
 Telas principais

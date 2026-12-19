@@ -732,6 +732,24 @@ body:has(.landing:not([hidden])){overflow:hidden}
   .bqtable td.hide-sm{display:none}
   .bqtable tr.click:active{background:var(--surface-2)}
 }
+/* banco: rótulos e marcar na linha */
+.bqf{align-items:flex-end}
+.bqfl{display:flex;flex-direction:column;gap:4px;min-width:0}
+.bqfl > span{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--text-3);font-weight:600;padding-left:2px}
+.bqfl.f-q{flex:1;min-width:200px}.bqfl.f-q input{width:100%}
+.bqyou{white-space:nowrap}
+.bqflag{font:inherit;font-size:15px;line-height:1;width:30px;height:30px;margin-left:4px;border-radius:8px;border:0;background:none;color:var(--text-3);cursor:pointer;vertical-align:middle;opacity:.5}
+tr:hover .bqflag,.bqflag.on,.bqflag:focus-visible{opacity:1}
+.bqflag:hover{background:var(--surface-2);color:var(--text)}
+.bqflag.on{color:#b5841a}
+@media (hover:none){.bqflag{opacity:1}}
+@media (pointer:coarse){.bqflag{width:36px;height:36px}}
+@media (max-width:640px){
+  .bqfl > span{display:none}
+  .bqfl select,.bqfl input{width:100%}
+  .filters.bqf .f-tema,.filters.bqf .f-q,.filters.bqf .f-d,.bqf-rv .f-st,.bqf-gr .f-s,.bqf-gr .f-ord{grid-column:1/-1}
+    .xnote{display:none}
+}
 .navsec{font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--text-3);padding:12px 10px 4px;font-weight:600}
 .navsec:empty{padding:6px 0 0;border-top:1px solid var(--line);margin:8px 10px 2px}
 .navtag{margin-left:auto;white-space:nowrap;font-size:8.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--brand-700);background:var(--brand-100);padding:1px 6px;border-radius:999px;font-weight:600}
@@ -817,19 +835,47 @@ table.cortes tr.mine td{background:color-mix(in srgb,var(--brand-100) 60%,transp
 .mbox input[type=email],.mbox input[type=password]{border:1px solid var(--line-2);border-radius:var(--radius-control);padding:9px 12px;background:var(--surface-2)}
 @media (max-width:980px){.acctbox{display:none}}
 /* ===== landing (primeira visita) ===== */
-.landing{position:fixed;inset:0;z-index:90;background:var(--bg);overflow:auto;display:flex;flex-direction:column}
+.landing{position:fixed;inset:0;z-index:90;background:var(--bg);overflow:auto;display:flex;flex-direction:column;--lease:cubic-bezier(.22,1,.36,1)}
 .landing[hidden]{display:none}
-.landing .lwrap{width:min(600px,100%);margin:auto;padding:48px 24px 28px}
-.landing .lbrand{display:flex;align-items:center;gap:10px;font-weight:650;font-size:15px;margin-bottom:44px}
-.landing h1{font-size:clamp(28px,5vw,40px);line-height:1.1;letter-spacing:-.03em;margin:0 0 16px}
-.landing .lede{font-size:16.5px;line-height:1.6;color:var(--text-2);margin:0 0 22px;max-width:54ch}
-.landing ul{list-style:none;padding:0;margin:0 0 32px;display:grid;gap:10px;font-size:14.5px;line-height:1.5;color:var(--text)}
-.landing li{display:flex;gap:10px}
-.landing li::before{content:"";flex:none;width:6px;height:6px;border-radius:99px;background:var(--brand-600);margin-top:.6em}
-.landing .lact{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
-.landing .lact .btn{padding:11px 20px;font-size:15px}
-.landing .lnote{font-size:13px;color:var(--text-3);margin:14px 0 0}
-.landing .lfoot{font-size:12px;color:var(--text-3);margin-top:48px;border-top:1px solid var(--line);padding-top:14px}
+.landing .lnav{position:sticky;top:12px;z-index:2;align-self:center;width:min(1040px,calc(100% - 24px));display:flex;align-items:center;justify-content:space-between;gap:16px;padding:8px 8px 8px 16px;margin:12px 0 0;border-radius:16px;border:1px solid var(--line);background:color-mix(in srgb,var(--bg) 78%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.landing .lbrand{display:flex;align-items:center;gap:8px;font-size:16px;line-height:24px;font-weight:600}
+.landing .lbrand .logo{border-radius:8px}
+.landing .lmain{width:min(1040px,100%);margin:0 auto;padding:0 24px}
+.landing .lintro{max-width:680px;margin:96px auto 0;text-align:center}
+.landing h1{font-family:var(--display);font-size:60px;line-height:60px;font-weight:600;letter-spacing:-.035em;margin:0;text-wrap:balance;background:linear-gradient(90deg,#000,#666);-webkit-background-clip:text;background-clip:text;color:transparent}
+html[data-theme=dark] .landing h1{background-image:linear-gradient(90deg,#fff,#9b9b9b)}
+.landing .lsub{font-size:18px;line-height:28px;color:var(--text-2);margin:24px auto 0;max-width:560px;text-wrap:pretty}
+.landing .lact{display:flex;justify-content:center;gap:12px;margin-top:32px}
+.landing .lcta{font-size:16px;line-height:24px;font-weight:600;padding:12px 24px;min-height:48px;border-radius:12px;transition:transform .3s var(--lease),box-shadow .3s var(--lease),background-color .3s var(--lease)}
+.landing .lcta:active{transform:scale(.98)}
+.landing .lproof{font-size:14px;line-height:20px;color:var(--text-3);margin:16px 0 0}
+.landing .lshot{margin:64px auto 0;padding:8px;border-radius:24px;border:1px solid var(--line);background:var(--surface);box-shadow:0 40px 80px -48px rgba(40,28,18,.45);max-width:1040px}
+.landing .lshot img{display:block;width:100%;height:auto;border-radius:16px}
+.landing .lreveal{font-family:var(--display);font-size:48px;line-height:48px;font-weight:600;letter-spacing:-.03em;text-align:center;max-width:680px;margin:128px auto 0;text-wrap:balance}
+.landing .lreveal .w{color:var(--text);opacity:.28;transition:opacity .5s var(--lease)}
+.landing .lreveal .w.on{opacity:1}
+.landing .lfacts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px;margin:96px auto 0;max-width:880px;padding-top:32px;border-top:1px solid var(--line)}
+.landing .lfacts b{display:block;font-size:18px;line-height:28px;font-weight:500}
+.landing .lfacts p{margin:4px 0 0;font-size:14px;line-height:20px;color:var(--text-2);text-wrap:pretty}
+.landing .lend{text-align:center;margin:128px auto 96px;max-width:680px}
+.landing .lend h2{font-family:var(--display);font-size:30px;line-height:36px;font-weight:600;letter-spacing:-.02em;margin:0 0 24px;text-wrap:balance}
+.landing .lnote{font-size:14px;line-height:20px;color:var(--text-3);margin:16px 0 0}
+.landing .lrise{opacity:0;transform:translateY(32px);transition:opacity .7s var(--lease),transform .7s var(--lease)}
+.landing .lrise.in{opacity:1;transform:none}
+.landing .lfoot{font-size:12px;line-height:16px;color:var(--text-3);text-align:center;padding:24px;border-top:1px solid var(--line);margin-top:auto}
+@media (max-width:640px){
+  .landing .lintro{margin-top:64px;text-align:left}
+  .landing h1{font-size:36px;line-height:40px}
+  .landing .lbr{display:none}
+  .landing .lsub{font-size:16px;line-height:24px;margin-top:16px}
+  .landing .lact{justify-content:stretch}.landing .lact .lcta{flex:1}
+  .landing .lshot{margin-top:48px;padding:4px;border-radius:16px}.landing .lshot img{border-radius:12px}
+  .landing .lreveal{font-size:30px;line-height:36px;margin-top:96px;text-align:left}
+  .landing .lfacts{grid-template-columns:minmax(0,1fr);gap:24px;margin-top:64px}
+  .landing .lend{margin:96px auto 64px;text-align:left}
+  .landing .lend .lcta{width:100%}
+}
+@media (prefers-reduced-motion:reduce){.landing .lrise{opacity:1;transform:none;transition:none}.landing .lreveal .w{opacity:1;transition:none}}
 .olist{max-height:min(46vh,340px);overflow:auto;margin:4px -4px 0;padding:0 4px}
 .oprog{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:9px 12px;margin-bottom:6px;cursor:pointer;font:inherit;color:inherit}
 .oprog:hover{border-color:var(--accent)}
@@ -870,7 +916,7 @@ img.logo{border-radius:50%;flex:none;display:block}
 @keyframes drawerOut{from{transform:none}to{transform:translateX(-102%)}}
 @media (prefers-reduced-motion:reduce){body.drawer nav.side,body.drawer.closing nav.side{animation:none}}
 body.lopen{overflow:hidden}
-.landing.wait .lwrap{visibility:hidden}
+.landing.wait .lmain,.landing.wait .lnav{visibility:hidden}
 .landing .lerr{color:var(--bad);font-size:14px;margin:0 0 14px}
 .mbox input[type=text]{border:1px solid var(--line-2);border-radius:var(--radius-control);padding:9px 12px;background:var(--surface-2)}
 .mswitch{margin-top:14px;font-size:13.5px;color:var(--text-2)}
@@ -1009,25 +1055,41 @@ html[data-theme=dark] .pod.p1 .pbase{color:#e3c25a}
 </head>
 <body>
 <section class="landing" id="landing" hidden aria-labelledby="lt">
-  <div class="lwrap">
-    <div class="lbrand"><img src="img/lister-128.png" width="44" height="44" alt="" class="logo">Lister</div>
-    <h1 id="lt">Treine com as questões do Enamed e veja a nota que você tiraria.</h1>
-    <p class="lede">O Enamed é a prova que todo estudante do último ano de Medicina faz no Brasil, e a nota também vale para disputar residência pelo Enare. Aqui estão as 300 questões já aplicadas (2025, 2026 e a reaplicação) e mais 800 do Revalida, a prova para quem se formou em Medicina fora do país.</p>
-    <ul>
-      <li>Todo dia o site monta sua lista: algumas questões novas e outras que você errou e precisa rever.</li>
-      <li>A nota sai pela TRI, o método de correção da prova oficial, na mesma escala do Inep (60 ou mais é proficiente).</li>
-      <li>As questões do Enamed têm comentário explicando a resposta.</li>
-      <li>Escolha especialidade e hospital para ver a nota de corte do Enare e quanto falta para chegar nela.</li>
-    </ul>
-    <div class="lact">
-      <button class="btn primary" data-land="signup">Criar conta</button>
-      <button class="btn" data-land="login">Entrar</button>
+  <header class="lnav"><div class="lbrand"><img src="img/lister-128.png" width="32" height="32" alt="" class="logo">Lister</div><button class="btn ghost sm" data-land="login">Entrar</button></header>
+  <div class="lmain">
+    <div class="lintro">
+      <h1 id="lt">Treine com as questões do Enamed<br class="lbr"> e veja a nota que você tiraria.</h1>
+      <p class="lsub">O Lister monta sua lista de cada dia, corrige pela TRI do Inep e mostra quanto falta para a residência que você quer.</p>
+      <div class="lact"><button class="btn primary lcta" data-land="signup">Criar minha conta</button></div>
+      <p class="lproof">300 questões oficiais do Enamed, 800 do Revalida e 50 mil de graduação.</p>
     </div>
-    <p class="lnote">Seu progresso fica salvo na conta e aparece no celular e no computador.</p>
-    <div class="lfoot">Homenagem a Joseph Lister (1827–1912), pioneiro da antissepsia.<br>Por Niedson Emanoel, com partes do ENEMASTER.</div>
+    <figure class="lshot lrise"><img src="img/landing-hoje.webp" width="1600" height="837" alt="Tela Hoje do Lister: faltam 12 de 20 questões do dia, sequência de 10 dias e a nota de corte da residência escolhida ao lado da nota atual."></figure>
+    <p class="lreveal" id="lreveal">Você responde.<br> O Lister cuida do resto.</p>
+    <div class="lfacts lrise">
+      <div><b>Nota de verdade</b><p>Corrigida pela TRI, na mesma escala do Inep.</p></div>
+      <div><b>Uma lista por dia</b><p>Revisões que vencem e questões novas no seu nível.</p></div>
+      <div><b>Meta concreta</b><p>O corte do Enare em 1.080 programas de residência.</p></div>
+    </div>
+    <div class="lend lrise">
+      <h2>Comece com 20 questões de nivelamento.</h2>
+      <button class="btn primary lcta" data-land="signup">Criar minha conta</button>
+      <p class="lnote">Suas respostas ficam na conta e aparecem no celular e no computador.</p>
+    </div>
   </div>
+  <footer class="lfoot">Homenagem a Joseph Lister (1827–1912), pioneiro da antissepsia. Por Niedson Emanoel, com partes do ENEMASTER.</footer>
 </section>
 <script>(function(){var l=document.getElementById('landing');l.hidden=false;document.body.classList.add('lopen');try{if(localStorage.getItem('te-auth')==='1')l.classList.add('wait')}catch(e){}})()</script>
+<script>(function(){
+  var L=document.getElementById('landing'),R=document.getElementById('lreveal');if(!L||!R)return;
+  var calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  R.innerHTML=R.innerHTML.split(/(<br>\s*)/).map(function(t){return /^<br>/.test(t)?t:t.split(' ').filter(Boolean).map(function(w){return '<span class="w">'+w+'</span>'}).join(' ')}).join('');
+  var ws=[].slice.call(R.querySelectorAll('.w'));
+  if(calm||!('IntersectionObserver' in window)){ws.forEach(function(w){w.classList.add('on')});[].forEach.call(L.querySelectorAll('.lrise'),function(e){e.classList.add('in')});return}
+  function paint(){var r=R.getBoundingClientRect(),h=L.clientHeight,p=Math.min(1,Math.max(0,(h*.85-r.top)/(h*.5)));var n=Math.round(p*ws.length);ws.forEach(function(w,i){w.classList.toggle('on',i<n)})}
+  L.addEventListener('scroll',function(){requestAnimationFrame(paint)},{passive:true});paint();
+  var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}})},{root:L,threshold:.15});
+  [].forEach.call(L.querySelectorAll('.lrise'),function(e){io.observe(e)});
+})()</script>
 <div class="app">
   <nav class="side" id="nav">
     <div class="brand" id="brandBtn" role="button" tabindex="0" aria-label="Abrir menu" aria-expanded="false" aria-controls="nav">
@@ -1065,18 +1127,18 @@ html[data-theme=dark] .pod.p1 .pbase{color:#e3c25a}
 <div id="navback" aria-hidden="true"></div>
 <div class="tip" id="tip"></div>
 <div class="toasts" id="toasts" aria-live="polite"></div>
-<script src="data.js?v=202612191338"></script>
-<script src="revalida.js?v=202612191338"></script>
-<script src="cortes.js?v=202612191338"></script>
-<script src="app.js?v=202612191338"></script>
-<script src="plano.js?v=202612191338"></script>
-<script src="firebase-config.js?v=202612191338"></script>
-<script src="sync.js?v=202612191338"></script>
-<script src="jogo.js?v=202612191338"></script>
-<script src="extras.js?v=202612191338"></script>
-<script src="banco.js?v=202612191338"></script>
-<script src="listas.js?v=202612191338"></script>
-<script src="fluxo.js?v=202612191338"></script>
-<script src="nav.js?v=202612191338"></script>
+<script src="data.js?v=202612191830"></script>
+<script src="revalida.js?v=202612191830"></script>
+<script src="cortes.js?v=202612191830"></script>
+<script src="app.js?v=202612191830"></script>
+<script src="plano.js?v=202612191830"></script>
+<script src="firebase-config.js?v=202612191830"></script>
+<script src="sync.js?v=202612191830"></script>
+<script src="jogo.js?v=202612191830"></script>
+<script src="extras.js?v=202612191830"></script>
+<script src="banco.js?v=202612191830"></script>
+<script src="listas.js?v=202612191830"></script>
+<script src="fluxo.js?v=202612191830"></script>
+<script src="nav.js?v=202612191830"></script>
 </body>
 </html>
