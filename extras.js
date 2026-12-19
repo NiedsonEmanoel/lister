@@ -1,7 +1,7 @@
 /* Questões extras: banco à parte, carregado por disciplina só quando o aluno abre.
    Não entra na nota TRI, no plano do dia, nas estatísticas, nas conquistas nem no ranking.
    Progresso: localStorage (por conta) + Firestore em users/{uid}/extras/{disciplina}. */
-const XV = '202612182256';
+const XV = '202612182358';
 const XT = { on: false, idx: null, data: {}, f: { d: '', s: '', lv: '', st: '', q: '', ord: 'cod' }, lim: 150, prog: {}, synced: {}, run: null, err: '' };
 const XLV = ['Fácil', 'Médio', 'Difícil'];
 const XGRP = { c: 'Clínica e especialidades', b: 'Ciclo básico', m: 'Módulos da graduação' };
@@ -24,6 +24,10 @@ async function xLoad(k) {
     XT.data[k] = D;
   }
   await xProgLoad(k);
+  /* respostas antigas sem o tema: completa a partir da questão (conquista Três fontes) */
+  const p = xProg(k), D = XT.data[k]; let fix = false;
+  for (const [id, v] of Object.entries(p)) if (!v[4] && D.by[id] && D.by[id].tg) { v[4] = D.by[id].tg; fix = true; }
+  if (fix) xSaveLocal(k);
   return XT.data[k];
 }
 
@@ -33,7 +37,7 @@ function xProg(k) {
   if (!XT.prog[K]) { try { XT.prog[K] = JSON.parse(localStorage.getItem('lister-x:' + K) || '{}'); } catch { XT.prog[K] = {}; } }
   return XT.prog[K];
 }
-function xSaveLocal(k) { try { localStorage.setItem('lister-x:' + xKey(k), JSON.stringify(xProg(k))); } catch (e) { console.warn('[extras]', e); } }
+function xSaveLocal(k) { XT.ver = (XT.ver || 0) + 1; try { localStorage.setItem('lister-x:' + xKey(k), JSON.stringify(xProg(k))); } catch (e) { console.warn('[extras]', e); } }
 const xRef = k => SYNC.fb.fs.doc(SYNC.db, 'users', SYNC.user.uid, 'extras', k);
 async function xProgLoad(k) {
   const K = xKey(k); if (XT.synced[K] || !xCloud()) return;
@@ -64,8 +68,10 @@ async function xSyncAll() {
 }
 function xRecord(k, id, L, ok) {
   const p = xProg(k), old = p[id];
-  const v = p[id] = [L, ok ? 1 : 0, Date.now(), (old ? old[3] || 1 : 0) + 1];
+  const x = XT.data[k] && XT.data[k].by[id];
+  const v = p[id] = [L, ok ? 1 : 0, Date.now(), (old ? old[3] || 1 : 0) + 1, (x && x.tg) || 0];
   xSaveLocal(k);
+  if (typeof gameCheck === 'function') { clearTimeout(XT.gcT); XT.gcT = setTimeout(() => gameCheck(), 80); }
   if (xCloud()) SYNC.fb.fs.setDoc(xRef(k), { [id]: v }, { merge: true }).catch(e => console.warn('[extras]', e));
 }
 
@@ -99,7 +105,7 @@ function xRender() {
   V().innerHTML = `
   <div class="row qbar" style="margin-bottom:10px"><button class="btn ghost" id="xback">← Voltar</button><span class="faint small">Questão ${(R.i + 1).toLocaleString('pt-BR')} de ${R.queue.length.toLocaleString('pt-BR')}</span><span class="spacer"></span><span class="tiny faint">Graduação · não conta para a nota</span></div>
   <div class="card xq" style="padding:18px 26px 22px">
-    <div class="qhead"><span class="chip srcgr">Graduação</span><span class="chip">${esc(dn)} · ${esc(D.subs[x.s])}</span>${x.tg ? `<span class="chip" title="Tema da matriz do Enamed, estimado pela disciplina, pelo assunto e pelo texto">${esc(TEMAS[x.tg])} <span class="faint">(tema estimado)</span></span>` : ''}${x.lv >= 0 ? `<span class="chip">${XLV[x.lv]}</span>` : ''}${s ? `<span class="chip">${s[3] || 1}× respondida</span>` : ''}</div>
+    <div class="qhead"><span class="chip srcgr">Graduação</span><span class="chip">${esc(dn)} · ${esc(D.subs[x.s])}</span>${x.tg ? `<span class="chip">${esc(TEMAS[x.tg])}</span>` : ''}${x.lv >= 0 ? `<span class="chip">${XLV[x.lv]}</span>` : ''}${s ? `<span class="chip">${s[3] || 1}× respondida</span>` : ''}</div>
     ${toolsBarHTML(false, mid)}
     <div class="stem">${paras.map((p, i) => `<p class="hlz" data-w="p${i}">${hlRender(p, hl['p' + i])}</p>`).join('')}${x.img ? `<a href="img/extras/${x.img}" target="_blank" rel="noopener" title="Abrir a imagem em tamanho real"><img src="img/extras/${x.img}" alt="Imagem da questão"></a>` : ''}</div>
     <div class="alts">${[...LL].map((L, i) => {

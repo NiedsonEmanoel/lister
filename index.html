@@ -565,6 +565,28 @@ body.hlpen .stem mark.hl{cursor:text}
 .toast .toastbtn{pointer-events:auto;margin-left:12px;font:inherit;font-weight:650;color:inherit;background:none;border:0;text-decoration:underline;cursor:pointer;padding:0}
 @media (pointer:coarse){.hlbar{gap:10px;padding:8px 10px}.hlbar .sw{width:32px;height:32px}.hlbar .sw.er{width:38px}}
 @media (max-width:640px){.hlhint{flex:1 1 100%;order:9;white-space:normal}.hlpick:not(.armed) ~ .hlhint{display:none}}
+.rmore{text-align:center;margin-top:10px}
+.bcat{max-width:100%;overflow-x:auto}
+.bcat .cnt{font-size:11px;color:var(--text-3);margin-left:3px}
+@media (max-width:640px){.bcat .cnt{display:none}}
+/* platina */
+.medal.t4{--mc:#9aa7b8}
+.medal.t4:not(.off){color:#3a4452}
+.platcard{display:flex;gap:18px;align-items:center;margin-top:14px;padding:18px 20px;border-radius:var(--radius);border:1px solid var(--line);background:var(--surface);position:relative;overflow:hidden}
+.platcard .platinfo{min-width:0;flex:1}
+.platcard h2{margin:2px 0 4px}
+.platcard .lab{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#6b7788;font-weight:650}
+.platcard .xpbar{max-width:420px}
+.platcard.ready{border-color:#b9c4d2;box-shadow:0 0 0 3px rgba(185,196,210,.25)}
+.platcard.got{border-color:#b9c4d2;background:linear-gradient(120deg,var(--surface) 0%,color-mix(in srgb,#dfe6ef 55%,var(--surface)) 50%,var(--surface) 100%)}
+.platcard.got::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.55) 50%,transparent 65%);transform:translateX(-100%);animation:platShine 3.2s ease-in-out 0.4s infinite;pointer-events:none}
+@keyframes platShine{0%{transform:translateX(-100%)}55%,100%{transform:translateX(100%)}}
+.platcard.got .medal{filter:drop-shadow(0 4px 10px rgba(120,135,160,.45))}
+.platcard .medal.off .mi{fill:var(--surface)}
+html[data-theme=dark] .platcard.got{background:linear-gradient(120deg,var(--surface) 0%,#2a2f37 50%,var(--surface) 100%)}
+html[data-theme=dark] .platcard.got::after{background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.12) 50%,transparent 65%)}
+@media (prefers-reduced-motion:reduce){.platcard.got::after{animation:none}}
+@media (max-width:640px){.platcard{flex-direction:column;align-items:flex-start;text-align:left}}
 .navsec{font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--text-3);padding:12px 10px 4px;font-weight:600}
 .navsec:empty{padding:6px 0 0;border-top:1px solid var(--line);margin:8px 10px 2px}
 .navtag{margin-left:auto;white-space:nowrap;font-size:8.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--brand-700);background:var(--brand-100);padding:1px 6px;border-radius:999px;font-weight:600}
@@ -898,16 +920,16 @@ html[data-theme=dark] .pod.p1 .pbase{color:#e3c25a}
 <div id="navback" aria-hidden="true"></div>
 <div class="tip" id="tip"></div>
 <div class="toasts" id="toasts" aria-live="polite"></div>
-<script src="data.js?v=202612182256"></script>
-<script src="revalida.js?v=202612182256"></script>
-<script src="cortes.js?v=202612182256"></script>
-<script src="app.js?v=202612182256"></script>
-<script src="plano.js?v=202612182256"></script>
-<script src="firebase-config.js?v=202612182256"></script>
-<script src="sync.js?v=202612182256"></script>
-<script src="jogo.js?v=202612182256"></script>
-<script src="extras.js?v=202612182256"></script>
-<script src="banco.js?v=202612182256"></script>
-<script src="nav.js?v=202612182256"></script>
+<script src="data.js?v=202612182358"></script>
+<script src="revalida.js?v=202612182358"></script>
+<script src="cortes.js?v=202612182358"></script>
+<script src="app.js?v=202612182358"></script>
+<script src="plano.js?v=202612182358"></script>
+<script src="firebase-config.js?v=202612182358"></script>
+<script src="sync.js?v=202612182358"></script>
+<script src="jogo.js?v=202612182358"></script>
+<script src="extras.js?v=202612182358"></script>
+<script src="banco.js?v=202612182358"></script>
+<script src="nav.js?v=202612182358"></script>
 </body>
 </html>

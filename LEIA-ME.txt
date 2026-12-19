@@ -27,9 +27,9 @@ Telas principais
   20 questões de graduação do mesmo tema. Se as oficiais estiverem em dia, vai direto para a graduação.
 - Graduação: 50.205 questões de outras fontes (graduação inteira), em 44 disciplinas, com comentário.
   45.147 ganharam um tema da matriz do Enamed (regras por disciplina e assunto + classificador treinado nas questões do
-  Enamed e do Revalida; aparece como "tema estimado"). 5.058 ficaram sem tema (ciclo básico, oftalmologia, otorrino...)
+  Enamed e do Revalida). Na tela o tema aparece sem aviso de estimativa. 5.058 ficaram sem tema (ciclo básico, oftalmologia, otorrino...)
   e aparecem só pela disciplina.
-  Não mudam a nota TRI, o plano do dia, as estatísticas, as conquistas nem o ranking.
+  Não mudam a nota TRI, o plano do dia, as estatísticas nem os pontos do ranking; contam só para as conquistas da graduação.
   Arquivos: pasta extras/ (um .json por disciplina + index.json com contagens por tema) e imagens em img/extras/ (1.614, WebP).
   O app só baixa as disciplinas necessárias. O progresso fica no aparelho e na nuvem (users/{uid}/extras/{disciplina}).
   Na conversão saíram 2.453 duplicadas, 61 com gabarito inválido, 2 com alternativa vazia e 33 cuja imagem não existe mais.
@@ -44,11 +44,19 @@ Telas principais
 - Nota de corte: corte do último aprovado em cada programa do Enare 2025/2026 (1.080 programas), por especialidade,
   estado, cidade e modalidade (ampla, PNP, PCD), com a lista de espera e a sua chance. O programa escolhido vira a sua meta.
 - Estatísticas: abas Desempenho, Por tema e Top 10%.
-- Ranking: abas Ranking e Conquistas. Pontos da semana, pontos totais, nota estimada e sequência de dias. Todo aluno com
+- Ranking: abas Ranking e Conquistas. A lista abre com o top 10 e o botão abaixo expande para 15, 30 e 50. Pontos da semana, pontos totais, nota estimada e sequência de dias. Todo aluno com
   conta entra sozinho. O apelido padrão é o primeiro nome com a inicial do último sobrenome (ex.: "Niedson B."); sem nome
   na conta, vira "Estudante" e 4 letras. Para trocar: Configurações > Apelido no ranking. Não há opção de sair.
-  Conquistas: 20 medalhas e níveis de Calouro a Chefe de serviço. Pontos: 10 por questão do Enamed ou Revalida, mais 5 se
+  Platina "Eu venci o INEP" (cartão no topo de Conquistas): libera quando a pessoa tem as outras 31 e marca
+  "Passei na residência" (o botão só aparece depois das 31; pede confirmação). Ícone: coroa sobre a bolinha preenchida
+  do cartão-resposta. Medalha prateada com brilho; o aviso fica 6 segundos na tela.
+  Conquistas: 31 medalhas + a platina, com filtro por tipo (Estudo, Enamed, Revalida, Graduação), e níveis de Calouro a Chefe de serviço. Pontos: 10 por questão do Enamed ou Revalida, mais 5 se
   acertar; 25 por dia com a meta cumprida; 100 por simulado terminado.
+  Revalida: Primeiros passos (50 questões), Uma prova do Revalida (uma edição inteira), Nível Revalida (70% em 100+),
+  Revalida inteiro. Graduação: Bônus (1ª), Cem, Mil, Biblioteca (5.000), Do básico ao clínico (10 disciplinas),
+  Disciplina fechada (uma disciplina de 100+ inteira), Graduação com louvor (80% em 200+). Entre fontes: Três fontes
+  (10 temas com Enamed, Revalida e graduação). "Enamed inteiro" e "Revalida inteiro" pedem só as questões com gabarito
+  (290 e 734); antes pediam 300 e 800, o que era impossível por causa das anuladas.
 - No celular: barra de cima com o nome da tela e o botão Menu; barra de baixo com Hoje, Questões, Simulados, Ranking e Mais.
   Tabelas largas viram fichas em telas estreitas.
 - Links antigos continuam funcionando: banco, listas, estudo livre, conquistas, desempenho, temas e top 10% abrem a aba certa.
