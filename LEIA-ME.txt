@@ -13,6 +13,12 @@ Telas principais
 - Calendário: questões planejadas por dia (revisões agendadas pelo FSRS + novas), dias feitos, folgas e a data da prova.
 - Nota de corte: corte do último aprovado em cada programa do Enare 2025/2026 (1.080 programas), por especialidade,
   estado, cidade e modalidade (ampla, PNP, PCD), com a lista de espera e a sua chance. O programa escolhido vira a sua meta.
+- Banco de questões > Extras: 50.205 questões de outras fontes (graduação inteira), em 44 disciplinas, com comentário.
+  Ficam separadas do Enamed: não mudam a nota TRI, o plano do dia, as estatísticas, as conquistas nem o ranking.
+  Arquivos: pasta extras/ (um .json por disciplina + index.json) e imagens em img/extras/ (1.614, em WebP).
+  O app só baixa a disciplina que o aluno abre. O progresso fica no aparelho e na nuvem (users/{uid}/extras/{disciplina}).
+  Na conversão saíram 2.453 duplicadas, 61 com gabarito inválido, 2 com alternativa vazia e 33 cuja imagem não existe mais na origem.
+  Só abre pelo site (o navegador bloqueia a leitura dos .json quando o index.html é aberto direto do computador).
 - Estatísticas: uma tela só, em "Mais opções" no menu, com três abas no topo: Desempenho, Por tema e Top 10%.
 - Ranking: pontos da semana, pontos totais, nota estimada e sequência de dias. Todo aluno com conta entra sozinho, logo
   depois do login. O apelido padrão é o primeiro nome com a inicial do último sobrenome (ex.: "Niedson B."); sem nome na conta,
