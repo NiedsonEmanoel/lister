@@ -100,9 +100,9 @@ VIEWS.banco = async () => {
   const grp = idx ? Object.entries(XGRP).map(([g, lab]) => [lab, idx.disc.filter(d => d.g === g)]).filter(x => x[1].length) : [];
   const disc = grp.length ? `<option value="">Todas as disciplinas</option>${grp.map(([lab, L]) => `<optgroup label="${lab}">${L.map(d => `<option value="${d.k}">${esc(d.n)}</option>`).join('')}</optgroup>`).join('')}` : '';
   const F = {
-    tudo: ['area', 'st', 'tema', 'q'],
-    en: ['ed', 'area', 'tema', 'st', 'sort', 'q'],
-    rv: ['ed', 'area', 'tema', 'st', 'q'],
+    tudo: ['tema', 'area', 'st', 'q'],
+    en: ['tema', 'ed', 'area', 'st', 'sort', 'q'],
+    rv: ['tema', 'ed', 'area', 'st', 'q'],
     gr: ['d', ...(BQ.d ? ['s'] : []), 'tema', 'lv', 'st', 'q', 'ord'],
   }[BQ.src];
   const fld = {
@@ -110,7 +110,7 @@ VIEWS.banco = async () => {
     area: `<select data-f="area" aria-label="Área">${areaOpts}</select>`,
     tema: `<select data-f="tema" aria-label="Tema">${temaOpts()}</select>`,
     st: `<select data-f="st" aria-label="Situação">${stOpts}</select>`,
-    q: `<input type="text" data-f="q" placeholder="Buscar no enunciado…" aria-label="Buscar no enunciado">`,
+    q: `<input type="text" data-f="q" placeholder="Palavra do enunciado" aria-label="Buscar no enunciado">`,
     sort: `<select data-f="sort" aria-label="Ordem"><option value="cad">Ordem do caderno</option><option value="b">Nível da questão</option><option value="fit">Sua chance de acerto</option><option value="top">Acerto do top 10%</option><option value="gap">O que mais separa o top 10%</option><option value="pri">Prioridade para você</option></select>`,
     d: `<select data-f="d" aria-label="Disciplina">${disc}</select>`,
     s: `<select data-f="s" aria-label="Assunto"><option value="">Todos os assuntos</option>${BQ.d && idx ? (idx.disc.find(d => d.k === BQ.d) || { subs: [] }).subs.map(([n, c], i) => `<option value="${i}">${esc(n)} (${c})</option>`).join('') : ''}</select>`,
@@ -120,9 +120,9 @@ VIEWS.banco = async () => {
   const FL = { ed: 'Prova', area: 'Área', tema: 'Tema', st: 'Situação', q: 'Buscar', sort: 'Ordem', d: 'Disciplina', s: 'Assunto', lv: 'Nível', ord: 'Ordem' };
   const lab = k => `<label class="bqfl f-${k}"><span>${FL[k]}</span>${fld[k]}</label>`;
   root.innerHTML = `<div class="pill-toggle bqsrc" role="tablist" aria-label="Fonte das questões">${srcBtn('tudo', 'Tudo')}${srcBtn('en', 'Enamed', EN_ITEMS.length)}${srcBtn('rv', 'Revalida', RV_ITEMS.length)}${srcBtn('gr', 'Graduação', nGR)}</div>
-  <p class="bqhint small muted">${BQ.src === 'tudo' ? 'Escolha um tema e as três fontes aparecem juntas, nesta ordem: Enamed (o único com TRI, que muda sua nota), Revalida e graduação.' : SRC[BQ.src].d}</p>
-  <div class="filters bqf bqf-${BQ.src}">${F.map(lab).join('')}${BQ.tema || BQ.area || BQ.q || BQ.st || BQ.ed || BQ.d || BQ.lv ? '<button class="btn ghost sm" id="bqclear">Limpar filtros</button>' : ''}</div>
-  <div class="row bqbar"><span id="bqcnt" class="small muted"></span><span class="spacer"></span><button class="btn primary" id="bqgo" disabled>Praticar</button></div>
+${BQ.src !== 'tudo' ? `<p class="bqhint small muted">${SRC[BQ.src].d}</p>` : ''}
+  <div class="filters bqf bqf-${BQ.src}">${F.map(lab).join('')}${BQ.tema || BQ.area || BQ.q || BQ.st || BQ.ed || BQ.d || BQ.lv ? '<button class="btn ghost sm" id="bqclear">Limpar</button>' : ''}</div>
+  <div class="bqbar"><div class="bqbar-t"><span id="bqcnt" class="small"></span><span id="bqgo-d" class="tiny faint"></span></div><button class="btn primary" id="bqgo" disabled>Praticar</button></div>
   <div id="bqres"><div class="rskel"></div><div class="rskel"></div></div>`;
   slidePills(root);
   root.querySelectorAll('.bqsrc button').forEach(b => b.onclick = () => { if (b.dataset.src === BQ.src) return; BQ.src = b.dataset.src; BQ.ed = ''; BQ.lim = {}; if (BQ.src !== 'gr') { BQ.d = ''; BQ.s = ''; BQ.lv = ''; } VIEWS.banco(); });
@@ -156,39 +156,61 @@ VIEWS.banco = async () => {
       const total = Object.values(res).reduce((a, r) => a + r.length, 0);
       queue = { off: [...(res.en || []), ...(res.rv || [])].filter(i => i.gab).map(i => i.id), gr: (res.gr || []).map(([k, x]) => [k, x.id]) };
       const n = queue.off.length + queue.gr.length;
-      root.querySelector('#bqcnt').textContent = total ? `${total.toLocaleString('pt-BR')} ${total === 1 ? 'questão' : 'questões'}` : (grState === 'escolher' && BQ.src === 'gr' ? '' : 'Nenhuma questão');
-      const go_ = root.querySelector('#bqgo'); go_.disabled = !n; go_.textContent = !n ? 'Praticar' : queue.off.length && queue.gr.length ? `Praticar ${PQN(queue.off.length)} oficiais + ${PQN(Math.min(20, queue.gr.length))} de graduação` : `Praticar ${PQN(n)}`;
+      const parts = BQ.src === 'tudo' ? ['en', 'rv', 'gr'].filter(k => res[k] && res[k].length).map(k => `${res[k].length.toLocaleString('pt-BR')} ${SRC[k].n === 'Graduação' ? 'de graduação' : SRC[k].n}`) : [];
+      root.querySelector('#bqcnt').innerHTML = total ? `<b>${total.toLocaleString('pt-BR')} ${total === 1 ? 'questão' : 'questões'}</b>${parts.length > 1 ? `<span class="muted bqcnt-x"> · ${parts.join(', ')}</span>` : ''}` : (grState === 'escolher' && BQ.src === 'gr' ? '<span class="muted">Escolha uma disciplina</span>' : '<span class="muted">Nenhuma questão</span>');
+      const go_ = root.querySelector('#bqgo'); go_.disabled = !n; const ng = Math.min(20, queue.gr.length);
+      go_.textContent = !n ? 'Praticar' : queue.off.length ? `Praticar ${PQN(queue.off.length + (queue.gr.length ? ng : 0))}` : `Praticar ${PQN(n)}`;
+      root.querySelector('#bqgo-d').textContent = n && queue.off.length && queue.gr.length ? `${PQN(queue.off.length)} oficiais, depois ${PQN(ng)} de graduação` : '';
       el.innerHTML = secs.map(s => s === 'gr' ? grSec() : offSec(s, res[s])).join('') || '';
       bindFlags(el);
-      el.querySelectorAll('tr[data-id]').forEach(tr => tr.onclick = ev => { if (ev.target.closest('.bqflag')) return; const L = res[tr.dataset.s].filter(i => i.gab).map(i => i.id); openPractice(L.length ? L : [tr.dataset.id], tr.dataset.id); });
-      el.querySelectorAll('tr[data-x]').forEach(tr => tr.onclick = ev => { if (ev.target.closest('.bqflag')) return; xOpen(queue.gr, +tr.dataset.x); });
-      el.querySelectorAll('[data-more]').forEach(b => b.onclick = () => { BQ.lim[b.dataset.more] = (BQ.lim[b.dataset.more] || (BQ.src === 'tudo' ? 20 : 60)) + 120; paint(); });
+      el.querySelectorAll('.bqrow[data-id]').forEach(tr => tr.onclick = ev => { if (ev.target.closest('.bqflag')) return; const L = res[tr.dataset.s].filter(i => i.gab).map(i => i.id); openPractice(L.length ? L : [tr.dataset.id], tr.dataset.id); });
+      el.querySelectorAll('.bqrow[data-x]').forEach(tr => tr.onclick = ev => { if (ev.target.closest('.bqflag')) return; xOpen(queue.gr, +tr.dataset.x); });
+      el.querySelectorAll('.bqrow').forEach(r => r.onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === r) { e.preventDefault(); r.click(); } });
+      el.querySelectorAll('[data-more]').forEach(b => b.onclick = () => { BQ.lim[b.dataset.more] = (BQ.lim[b.dataset.more] || (BQ.src === 'tudo' ? 10 : 40)) + 120; paint(); });
       el.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { BQ.d = b.dataset.d; BQ.s = ''; VIEWS.banco(); });
       el.querySelectorAll('[data-pick-tema]').forEach(b => b.onclick = () => { BQ.tema = b.dataset.pickTema; VIEWS.banco(); });
     };
-    const head = (s, n, extra = '', prac = true) => `<div class="bqsec-h"><span class="srctag s-${s}">${SRC[s].n}</span><span class="small muted">${n.toLocaleString('pt-BR')} ${n === 1 ? 'questão' : 'questões'} · ${SRC[s].tag}${extra}</span><span class="spacer"></span></div>`;
-    const you = s => s ? `<span class="chip ${s.lastCorrect ? 'good' : 'bad'}">${s.lastCorrect ? '✓' : '✗'} ${s.n}×</span>` : '';
-    const more = (s, n, lim) => n > lim ? `<div class="bqmore"><button class="btn ghost" data-more="${s}">Mostrar mais ${Math.min(120, n - lim).toLocaleString('pt-BR')}</button></div>` : '';
+    const TAGS = { en: 'muda sua nota', rv: 'não muda a nota', gr: 'treino extra' };
+    const head = (s, n, extra = '') => `<div class="bqsec-h"><span class="srctag s-${s}">${SRC[s].n}</span><b class="bqsec-n">${n.toLocaleString('pt-BR')}</b><span class="small muted">${TAGS[s]}${extra}</span></div>`;
+    const you = (ok, n) => ok == null ? '' : `<span class="bqyou-s ${ok ? 'good' : 'bad'}" title="${ok ? 'Acertou' : 'Errou'} na última vez · respondida ${n}×">${ok ? '✓' : '✗'}<span>${n}×</span></span>`;
+    const more = (s, n, lim) => n > lim ? `<button class="bqmore" data-more="${s}">Mostrar mais ${Math.min(120, n - lim).toLocaleString('pt-BR')} <span class="faint">de ${(n - lim).toLocaleString('pt-BR')}</span></button>` : '';
+    const dif = (lv, tip = '') => lv == null || lv < 0 ? '' : `<span class="bqdif d${lv}"${tip ? ` title="${tip}"` : ''}><i></i><i></i><i></i>${XLV[lv]}</span>`;
+    const enLv = i => i.p_all == null ? null : i.p_all >= .74 ? 0 : i.p_all >= .54 ? 1 : 2;
+    const showTema = !BQ.tema;
+    const row = (attrs, src, ed, pos, stem, meta, end) => `<div class="bqrow" role="button" tabindex="0" ${attrs}><div class="bqr-src"><b>${ed}</b>${pos ? `<span>${pos}</span>` : ''}</div><div class="bqr-main"><p class="bqr-stem">${stem}</p>${meta ? `<div class="bqr-meta">${meta}</div>` : ''}</div><div class="bqr-end">${end}</div></div>`;
+    const edLab = i => i.rv ? 'Revalida ' + ED_SHORT[i.ed].replace('Rev ', '') : i.ed === 'r26' ? 'Enamed 2026' : 'Enamed ' + ED_SHORT[i.ed];
+    const offRow = (s, i) => {
+      const st = MODEL.st[i.id], m = [];
+      if (i.ed === 'r26') m.push('<span class="faint">reaplicação</span>');
+      if (showTema) m.push(esc(i.rv ? (i.tg ? TEMAS[i.tg] : AREAS[i.area]) : i.tema));
+      if (s === 'en' && i.b != null) m.push(dif(enLv(i), `${pct(i.p_all)} dos participantes acertaram · nível ${nivelTxt(i.b)} na escala da nota`));
+      if (s === 'en' && i.p_top10 != null) m.push(`<span title="Acerto entre os 10% com as maiores notas">top 10% acerta ${pct(i.p_top10)}</span>`);
+      if (isKey(i)) m.push('<span class="bqkey">★ Essencial</span>');
+      if (i.status === 'anulada' || !i.gab) m.push('<span class="chip bad">anulada</span>'); else if (i.status !== 'ok') m.push(`<span class="chip warn">${i.status}</span>`);
+      return row(`data-s="${s}" data-id="${i.id}"`, s, edLab(i), 'Q' + i.pos, esc(firstText(i)), m.join('<span class="sep">·</span>'), you(st ? st.lastCorrect : null, st?.n) + flagBtn(i.id));
+    };
+    const list = (s, rows, lim, fn) => `<div class="card bqlist">${rows.slice(0, lim).map(fn).join('')}${more(s, rows.length, lim)}</div>`;
     const offSec = (s, rows) => {
       if (BQ.src === 'tudo' && !rows.length) return '';
-      const lim = BQ.lim[s] || (BQ.src === 'tudo' ? 20 : 60), sh = rows.slice(0, lim);
-      const body = s === 'en'
-        ? `<table><thead><tr><th>Questão</th><th>Tema</th><th class="num hide-sm" title="Nota em que a chance de acertar é de 50%">Nível</th><th class="num hide-sm">Top 10%</th><th>Você</th></tr></thead><tbody>${sh.map(i => { const st = MODEL.st[i.id]; return `<tr class="click" data-s="en" data-id="${i.id}"><td><b>${ED_SHORT[i.ed]}</b> · Q${i.pos}${i.status !== 'ok' ? ` <span class="chip ${i.status === 'anulada' ? 'bad' : 'warn'}">${i.status}</span>` : ''}${isKey(i) ? ' <span class="chip acc" title="Questão essencial">★</span>' : ''}</td><td>${esc(i.tema)}<div class="tiny faint xrow-t">${esc(firstText(i))}</div></td><td class="num hide-sm">${i.b != null ? nivelTxt(i.b) : '—'}</td><td class="num hide-sm">${pct(i.p_top10)}</td><td class="bqyou">${you(st)}${flagBtn(i.id)}</td></tr>`; }).join('')}</tbody></table>`
-        : `<table><thead><tr><th>Questão</th><th>Tema</th><th>Você</th></tr></thead><tbody>${sh.map(i => { const st = MODEL.st[i.id]; return `<tr class="click" data-s="rv" data-id="${i.id}"><td style="white-space:nowrap"><b>${ED_SHORT[i.ed].replace('Rev ', '')}</b> · Q${i.pos}${!i.gab ? ' <span class="chip bad">anulada</span>' : ''}</td><td>${i.tg ? `${esc(TEMAS[i.tg])}` : `<span class="faint">${esc(AREAS[i.area])}</span>`}<div class="tiny faint xrow-t">${esc(firstText(i))}</div></td><td class="bqyou">${you(st)}${flagBtn(i.id)}</td></tr>`; }).join('')}</tbody></table>`;
-      return `<section class="bqsec">${BQ.src === 'tudo' ? head(s, rows.length) : ''}${rows.length ? `<div class="card bqtable">${body}${more(s, rows.length, lim)}</div>` : '<div class="empty">Nenhuma questão com esses filtros.</div>'}</section>`;
+      const lim = BQ.lim[s] || (BQ.src === 'tudo' ? 10 : 40);
+      return `<section class="bqsec">${head(s, rows.length)}${rows.length ? list(s, rows, lim, i => offRow(s, i)) : '<div class="empty">Nenhuma questão com esses filtros.</div>'}</section>`;
     };
     const grSec = () => {
-      if (grState === 'erro') return `<section class="bqsec">${BQ.src === 'tudo' ? head('gr', 0) : ''}<div class="notice">${esc(XT.err || 'As questões de graduação não carregaram agora.')}</div></section>`;
+      if (grState === 'erro') return `<section class="bqsec">${head('gr', 0)}<div class="notice">${esc(XT.err || 'As questões de graduação não carregaram agora.')}</div></section>`;
       if (grState === 'escolher') {
         if (BQ.src === 'gr') return `<section class="bqsec">${grp.map(([lab, L]) => `<h3 class="xgh">${lab}</h3><div class="xdiscs">${L.map(d => { const n = Object.keys(xProg(d.k)).length; return `<button class="xdisc" data-d="${d.k}"><span>${esc(d.n)}</span><span class="tiny faint">${n ? `${n.toLocaleString('pt-BR')} de ` : ''}${d.c.toLocaleString('pt-BR')}</span></button>`; }).join('')}</div>`).join('')}</section>`;
         const ts = Object.keys(idx.temas).filter(t => temaInArea(t, BQ.area)).sort((a, b) => idx.temas[b].c - idx.temas[a].c);
         const n = ts.reduce((a, t) => a + idx.temas[t].c, 0);
-        return `<section class="bqsec">${head('gr', n, '', false)}<div class="card bqpick"><p class="small muted" style="margin:0 0 10px">Escolha um tema para ver as questões de graduação junto com as oficiais.</p><div class="tchips">${ts.slice(0, 14).map(t => `<button class="chip tchip" data-pick-tema="${t}">${esc(TEMAS[t])} <span class="faint">${idx.temas[t].c.toLocaleString('pt-BR')}</span></button>`).join('')}</div></div></section>`;
+        return `<section class="bqsec">${head('gr', n)}<div class="card bqpick"><p class="small muted" style="margin:0 0 10px">Escolha um tema para ver as de graduação junto com as oficiais.</p><div class="tchips">${ts.slice(0, 14).map(t => `<button class="chip tchip" data-pick-tema="${t}">${esc(TEMAS[t])} <span class="faint">${idx.temas[t].c.toLocaleString('pt-BR')}</span></button>`).join('')}</div></div></section>`;
       }
-      if (grState === 'carregando') return `<section class="bqsec">${BQ.src === 'tudo' ? head('gr', 0, ' · carregando') : ''}<div class="rskel"></div><div class="rskel"></div></section>`;
-      const rows = res.gr, lim = BQ.lim.gr || (BQ.src === 'tudo' ? 20 : 60), sh = rows.slice(0, lim), dn = k => (idx.disc.find(d => d.k === k) || {}).n || '';
-      const done = BQ.src === 'gr' && BQ.d ? (() => { const p = xProg(BQ.d), L = XT.data[BQ.d].q.filter(x => p[x.id]); return L.length ? ` · você fez ${L.length.toLocaleString('pt-BR')} desta disciplina e acertou ${pct(L.filter(x => p[x.id][1]).length / L.length)}` : ''; })() : '';
-      return `<section class="bqsec">${BQ.src === 'tudo' ? head('gr', rows.length) : done ? `<p class="small muted" style="margin:0 0 8px">${done.slice(3)}</p>` : ''}${rows.length ? `<div class="card bqtable"><table><thead><tr><th>Questão</th><th class="hide-sm">Disciplina</th><th>Nível</th><th>Você</th></tr></thead><tbody>${sh.map(([k, x], n) => { const p = xProg(k)[x.id]; return `<tr class="click" data-x="${n}"><td><div class="xrow-t">${esc(xFirst(x))}</div>${x.img ? '<span class="tiny faint">com imagem</span>' : ''}</td><td class="small hide-sm">${esc(dn(k))}<div class="tiny faint">${esc(XT.data[k].subs[x.s])}</div></td><td class="small">${x.lv >= 0 ? XLV[x.lv] : '—'}</td><td class="bqyou">${p ? `<span class="chip ${p[1] ? 'good' : 'bad'}">${p[1] ? '✓' : '✗'} ${p[3] || 1}×</span>` : ''}${flagBtn(`x:${k}:${x.id}`)}</td></tr>`; }).join('')}</tbody></table>${more('gr', rows.length, lim)}</div>` : '<div class="empty">Nenhuma questão de graduação com esses filtros.</div>'}</section>`;
+      if (grState === 'carregando') return `<section class="bqsec">${head('gr', 0, ' · carregando')}<div class="rskel"></div><div class="rskel"></div></section>`;
+      const rows = res.gr, lim = BQ.lim.gr || (BQ.src === 'tudo' ? 10 : 40), dn = k => (idx.disc.find(d => d.k === k) || {}).n || '';
+      const done = BQ.src === 'gr' && BQ.d ? (() => { const p = xProg(BQ.d), L = XT.data[BQ.d].q.filter(x => p[x.id]); return L.length ? ` · você fez ${L.length.toLocaleString('pt-BR')} e acertou ${pct(L.filter(x => p[x.id][1]).length / L.length)}` : ''; })() : '';
+      const grRow = ([k, x], n) => { const pg = xProg(k)[x.id], m = [];
+        if (XT.data[k].subs[x.s]) m.push(`<span class="faint">${esc(XT.data[k].subs[x.s])}</span>`);
+        m.push(dif(x.lv)); if (x.img) m.push('<span class="faint">com imagem</span>');
+        return row(`data-x="${n}"`, 'gr', esc(dn(k)), '', esc(xFirst(x)), m.filter(Boolean).join('<span class="sep">·</span>'), you(pg ? !!pg[1] : null, pg ? (pg[3] || 1) : 0) + flagBtn(`x:${k}:${x.id}`)); };
+      return `<section class="bqsec bqsec-gr">${head('gr', rows.length, done)}${rows.length ? list('gr', rows, lim, grRow) : '<div class="empty">Nenhuma questão de graduação com esses filtros.</div>'}</section>`;
     };
     paint();
     if (grState === 'carregando') {

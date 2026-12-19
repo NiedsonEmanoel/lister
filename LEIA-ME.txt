@@ -12,6 +12,32 @@ Menu (desde 18/12/2026)
   Configurações fica no pé do menu. O rodapé mostra só o nível, a conta e o tema (claro, escuro, automático).
   O modo daltônico fica em Configurações.
 
+Foco (19/12/2026)
+- Novo item "Foco" no menu, em Estudar. Abre em tela cheia por cima do app (foco.js).
+- Cenários animados desenhados no próprio app, sem imagens de terceiros: Chuva na janela, Noite estrelada, Entardecer e
+  Vaga-lumes. Com "menos movimento" ligado no sistema, o cenário fica parado.
+- Timer: Pomodoro 25+5, Longo 50+10, Profundo 90+20 (pausa longa a cada 4 ciclos) e Livre, um cronômetro como o do YPT:
+  toque para estudar; toque de novo e começa a contar a pausa.
+- Conta o dia inteiro: estudo, pausas, ciclos e a semana. Fica no aparelho (lister-foco-dia) e vai para o ranking.
+- Ranking de tempo de estudo (Hoje e Semana) dentro do próprio Foco, com quem está "estudando agora" (ponto verde,
+  some 3 min depois da última atualização). O tempo é gravado no campo f do registro que cada aluno já tem em ranking/{uid};
+  as regras atuais do Firestore já aceitam, não precisa publicar nada.
+- Sons gerados no aparelho, sem baixar arquivos: chuva, mar, vento, lareira e ruído marrom, cada um com volume.
+- Rádio: transmissões ao vivo de lofi no YouTube (Lofi Girl e Chillhop Music). Se uma sair do ar, pula para a próxima.
+  Os IDs ficam na lista ST em foco.js; a Lofi Girl troca de transmissão de tempos em tempos.
+- Fechar o Foco com algo ligado deixa um botão no canto: o timer, os sons e a rádio continuam enquanto você responde
+  questões. "Praticar questões" abre a lista do dia direto.
+- Atalhos: espaço começa ou pausa, F tela cheia, Esc fecha o painel aberto ou sai do Foco.
+
+Banco de questões redesenhado (19/12/2026, tarde)
+- Uma linha igual para as três fontes: à esquerda a prova e o número (Enamed 2025 · Q5, Revalida 22/2 · Q30) ou a
+  disciplina; no centro o começo do enunciado; à direita o seu resultado (✓ ou ✗ e quantas vezes) e a marcação ⚐.
+- Embaixo do enunciado: tema (some quando você já filtrou por um tema), dificuldade em palavras (Fácil, Médio, Difícil,
+  com barrinhas), quanto o top 10% acerta e a estrela de questão essencial.
+  No Enamed, a dificuldade vem do acerto geral dos participantes; o nível TRI aparece ao passar o mouse.
+- Barra de Praticar fixa no topo ao rolar, com o total e de onde vêm as questões ("19 oficiais, depois 20 de graduação").
+- Tema é o primeiro filtro. Sem tabela com rolagem interna: cada fonte mostra 10 e cresce em "Mostrar mais".
+
 Página de entrada (19/12/2026)
 - Mais enxuta: título, uma frase sobre o que o app faz, um botão (Criar minha conta) e Entrar no topo.
 - Logo abaixo, uma captura real da tela Hoje (img/landing-hoje.webp).
