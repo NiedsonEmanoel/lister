@@ -12,6 +12,25 @@ Menu (desde 18/12/2026)
   Configurações fica no pé do menu. O rodapé mostra só o nível, a conta e o tema (claro, escuro, automático).
   O modo daltônico fica em Configurações.
 
+Revisão geral de UI/UX (19/12/2026)
+- Hoje: um botão principal (Começar), com "ou escolha o que estudar" ao lado. Cartão de sequência em destaque (chama,
+  dias seguidos, o que falta para mantê-la hoje, recorde, nível, nota e meta). Com a meta cumprida, mostra o que vence
+  amanhã e oferece o lembrete diário. Quem está começando vê "Como o Lister funciona" no lugar do gráfico vazio.
+- Sessão interrompida: o app guarda onde você parou (até 36 h) e o Hoje oferece "Continuar" ou "Descartar".
+- Fim de sessão (3+ questões, oficiais ou de graduação): tela de resumo com acertos, tempo, pontos ganhos, nível,
+  nota antes e depois, sequência, "Refazer as erradas", o que vem amanhã e o próximo passo.
+- Lembrete diário: Configurações > Lembrete diário baixa um evento .ics recorrente nos seus dias de estudo, no horário
+  escolhido, com alarme. Também aparece no Hoje (meta cumprida) e no resumo da sessão.
+- Configurações em seções: Seu plano de estudo (questões por dia, dias, data da prova, meta de nota), Lembrete diário,
+  Aparência (tema, tamanho da letra com prévia, modo daltônico), Conta, Apelido no ranking, Nota e Seus dados.
+- Questão: barra de progresso da sessão; "Dados técnicos da questão" recolhido; no celular, Marcar vira só o ícone.
+- Por tempo: botões de 15 min a 2 h, a sessão sai pronta no seu ritmo, com a mistura e o botão Começar; seis temas que
+  mais rendem em cartões (a tabela completa continua em Estatísticas > Por tema).
+- Banco no celular: cada questão numa linha compacta (prova e número, tema com trecho, sua situação).
+- Estatísticas > Por tema: a tabela cabe na tela (Confiabilidade e Top 10% só em telas largas); Detalhes rola até o painel.
+- Praticar tudo no banco: depois das oficiais, segue com um bloco de 20 de graduação.
+- Tela de entrada: o app por trás não rola mais.
+
 Telas principais
 - Hoje (piloto automático): um botão "Começar" com as questões do dia. O app escolhe revisões vencidas e
   questões novas sozinho. Primeiro dia = nivelamento de 20 questões. Meta cumprida = "Volte amanhã".

@@ -388,7 +388,7 @@ const V = () => VROOT || $('#view');
 function stackTables(root = V()) {
   root.querySelectorAll('table').forEach(t => {
     const hs = [...t.querySelectorAll('thead th')].map(th => th.textContent.trim());
-    if (hs.length < 4) return;
+    if (hs.length < 4 || t.closest('.bqtable')) return;   // o banco tem layout próprio no celular
     t.classList.add('stk');
     t.querySelectorAll('tbody tr').forEach(tr => [...tr.children].forEach((td, i) => {
       if (hs[i]) td.dataset.l = hs[i]; else td.removeAttribute('data-l');
@@ -789,7 +789,7 @@ function renderQ() {
   <div class="row qbar" style="margin-bottom:10px"><button class="btn ghost" id="back">← Voltar</button><span class="faint small">Questão ${PQ.i + 1} de ${PQ.queue.length}</span>
     <span class="chip" title="Tempo nesta questão">⏱ <span id="qtime">${ans ? mmss(PQ.result.timeMs) : '0:00'}</span></span><span class="spacer"></span>
     <div class="pill-toggle"><button data-v="texto" class="${PQ.view === 'texto' ? 'on' : ''}">Texto</button><button data-v="orig" class="${PQ.view === 'orig' ? 'on' : ''}">Caderno original</button></div>
-    <button class="btn ghost" id="flag" title="Guardar na lista Marcadas por você">${mark.flag ? '⚑ Marcada para revisar' : '⚐ Marcar para revisar'}</button></div>
+    <button class="btn ghost" id="flag" title="Guardar na lista Marcadas por você" aria-label="${mark.flag ? 'Desmarcar' : 'Marcar para revisar'}">${mark.flag ? '⚑<span class="fl-t"> Marcada para revisar</span>' : '⚐<span class="fl-t"> Marcar para revisar</span>'}</button></div>
   <div class="qwrap"><div class="card" style="padding:18px 26px 22px">
     <div class="qhead"><span class="chip acc">${ED_NAME[it.ed]}</span><span class="chip">${it.rv ? `Questão ${it.pos}` : `Caderno 1 · Q${it.pos} <span class="faint">(caderno 2 · Q${it.pos2})</span>`}</span><span class="chip">${esc(AREAS[it.area])}</span>${it.rv ? (it.tg ? `<span class="chip">${esc(TEMAS[it.tg])}</span>` : '') : `<span class="chip">${esc(it.tema)}</span>`}
       ${it.status === 'anulada' ? '<span class="chip bad">Anulada pelo INEP</span>' : it.status === 'desajuste' ? '<span class="chip warn">Não conta para a nota</span>' : ''}${s ? `<span class="chip">${s.n}× respondida</span>` : ''}</div>
@@ -864,12 +864,12 @@ function renderSide(it, pBefore) {
     ${trap ? `<div class="notice" style="margin-top:10px">Pegadinha: você marcou a alternativa errada mais marcada no Brasil. Releia o que separa ${it.distrator} de ${it.gab}.</div>` : ''}
     ${!r.correct && isKey(it) ? `<div class="notice" style="margin-top:10px;background:var(--bad-soft);color:var(--bad)">Questão essencial: ${pct(it.p_top10)} do top 10% acertou. Ela foi para a lista Questões essenciais.</div>` : ''}
     ${r.correct && it.p_all != null && it.p_all < 0.4 ? `<div class="notice info" style="margin-top:10px">Só ${pct(it.p_all)} dos candidatos acertaram esta. É o tipo de questão que separa as notas altas.</div>` : ''}
-    <h3>Dados técnicos da questão</h3>
+    <details class="techbox"><summary>Dados técnicos da questão</summary>
     <div class="kv"><span>Nível da questão</span><span>${it.b != null ? nivelTxt(it.b) : '—'}</span></div>
     <div class="tiny faint" style="margin:-2px 0 4px">${it.b != null ? 'Nota em que a chance de acertar é de 50%.' : ''}</div>
     <div class="kv"><span>Correlação bisserial</span><span>${it.bis != null ? fmt(it.bis, 3) : '—'}</span></div>
     <div class="kv"><span>Infit / outfit</span><span>${it.infit != null ? fmt(it.infit, 2) + ' / ' + fmt(it.outfit, 2) : '—'}</span></div>
-    <div class="kv"><span>Origem da área</span><span class="tiny">${esc(it.area_src)}</span></div>`;
+    <div class="kv"><span>Origem da área</span><span class="tiny">${esc(it.area_src)}</span></div></details>`;
 }
 async function confirmAnswer() {
   const id = PQ.queue[PQ.i]; const it = BYID[id];
@@ -1040,17 +1040,17 @@ VIEWS.temas = () => {
   });
   rows.sort((a, b) => { const x = a[GS.k], y = b[GS.k]; if (x == null) return 1; if (y == null) return -1; return (typeof x === 'string' ? x.localeCompare(y) : x - y) * GS.d; });
   V().innerHTML = `<h1>Desempenho por tema</h1><p class="sub">Três números por tema. <b>Domínio</b> é quanto você acertaria hoje nas questões do tema. <b>Retenção</b> é o domínio descontado o que você esqueceu desde a última revisão. <b>Confiabilidade</b> mostra quanto dá para confiar na estimativa: abaixo de 35%, o tema aparece como "poucos dados" e não como ponto fraco.</p>
-  <div class="card" style="padding:0;overflow:auto"><table class="resp"><thead><tr>${cols.map(([k, l]) => `<th data-k="${k}" class="${['name', 'area'].includes(k) ? '' : 'num'}${['area', 'confidence', 'top10', 'next'].includes(k) ? ' hide-sm' : ''}">${l}${GS.k === k ? (GS.d > 0 ? ' ↑' : ' ↓') : ''}</th>`).join('')}<th></th></tr></thead>
+  <div class="card" style="padding:0;overflow:auto"><table class="resp"><thead><tr>${cols.map(([k, l]) => `<th data-k="${k}" class="${['name', 'area'].includes(k) ? '' : 'num'}${['area', 'next'].includes(k) ? ' hide-sm' : ''}${['confidence', 'top10'].includes(k) ? ' hide-md' : ''}">${l}${GS.k === k ? (GS.d > 0 ? ' ↑' : ' ↓') : ''}</th>`).join('')}<th></th></tr></thead>
   <tbody>${rows.map(t => { const low = t.confidence < 0.35; const dueTxt = t.next == null ? '—' : (t.next <= Date.now() ? '<span class="chip warn">hoje</span>' : `em ${Math.ceil((t.next - Date.now()) / DAY)} d`);
     return `<tr><td>${esc(t.name)}<div class="tiny faint">${t.seen} de ${t.n} questões feitas · ${t.att} respostas</div></td><td class="small hide-sm">${esc(t.area)}</td>
-    <td class="num">${low ? '<span class="faint">poucos dados</span>' : pct(t.mastery)}</td><td class="num">${low ? '—' : pct(t.retention)}</td><td class="num hide-sm">${pct(t.confidence)}</td><td class="num hide-sm">${pct(t.top10)}</td>
+    <td class="num">${low ? '<span class="faint">poucos dados</span>' : pct(t.mastery)}</td><td class="num">${low ? '—' : pct(t.retention)}</td><td class="num hide-md">${pct(t.confidence)}</td><td class="num hide-md">${pct(t.top10)}</td>
     <td class="num">${low || t.gapv == null ? '—' : `<span class="${t.gapv > 0.1 ? 'delta-down' : t.gapv < 0 ? 'delta-up' : ''}">${sgn(t.gapv * 100, 0)}</span>`}</td><td class="num hide-sm">${dueTxt}</td><td class="num"><b>${fmt(t.gain * 100, 0)}</b></td>
-    <td style="white-space:nowrap"><button class="btn ghost" data-why="${t.code}">Ver detalhes</button> <button class="btn" data-tema="${t.code}">Estudar</button></td></tr>`; }).join('')}</tbody></table></div><p class="tiny faint">Áreas: CM Clínica Médica · Ped Pediatria · Cir Cirurgia Geral · GO Ginecologia e Obstetrícia · MFC Medicina de Família e Comunidade · SC Saúde Coletiva · SM Saúde Mental.</p>
+    <td style="white-space:nowrap"><button class="btn ghost sm" data-why="${t.code}">Detalhes</button> <button class="btn sm" data-tema="${t.code}">Estudar</button></td></tr>`; }).join('')}</tbody></table></div><p class="tiny faint">Áreas: CM Clínica Médica · Ped Pediatria · Cir Cirurgia Geral · GO Ginecologia e Obstetrícia · MFC Medicina de Família e Comunidade · SC Saúde Coletiva · SM Saúde Mental.</p>
   <div class="accd" id="whyWrap"><div><div class="card" id="why" style="margin-top:14px"></div></div></div>`;
   V().querySelectorAll('th[data-k]').forEach(th => th.onclick = () => { GS = { k: th.dataset.k, d: GS.k === th.dataset.k ? -GS.d : -1 }; VIEWS.temas(); });
   V().querySelectorAll('[data-tema]').forEach(b => b.onclick = () => studyTema(b.dataset.tema));
   V().querySelectorAll('[data-why]').forEach(b => b.onclick = () => {
-    const t = m.temas[b.dataset.why]; const el = $('#why'); $('#whyWrap').classList.add('open');
+    const t = m.temas[b.dataset.why]; const el = $('#why'); $('#whyWrap').classList.add('open'); setTimeout(() => el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }), 60);
     el.innerHTML = `<h2>${esc(t.name)}: por que esta prioridade</h2><div class="grid g2"><div>${reasonsFor(t).map(reasonHTML).join('')}</div>
     <div><table><tbody>${[['Distância para o top 10%', 'gap', m.W.gap], ['Tempo sem revisão', 'forget', m.W.forget], ['Peso na prova', 'weight', m.W.weight], ['Potencial de evolução', 'zone', m.W.zone]].map(([l, k, w]) => `<tr><td>${l}</td><td class="num">${fmt((t.f[k] || 0) * 100, 0)}</td><td class="num faint">× ${fmt(w * 100, 0)}%</td><td class="num"><b>${fmt((t.f[k] || 0) * w * 100, 1)}</b></td></tr>`).join('')}
     <tr><td><b>Prioridade</b></td><td></td><td></td><td class="num"><b>${fmt(t.gain * 100, 1)}</b></td></tr></tbody></table>
@@ -1089,23 +1089,54 @@ VIEWS.top = () => {
 
 /* ---------------- CONFIG / BACKUP ---------------- */
 VIEWS.config = () => {
-  V().innerHTML = `<h1>Configurações</h1><p class="sub">Suas respostas ficam salvas neste navegador, neste computador. Faça backup de vez em quando: limpar os dados do navegador apaga o histórico.</p>
-  <label class="cvdcard"><input type="checkbox" id="cvd" ${S.meta.cvd ? 'checked' : ''}><span><b>Modo daltônico</b><span class="small muted">Troca verde e vermelho por azul (certo) e laranja (errado), põe ✓ e ✗ nas alternativas, listras na resposta errada e símbolos no marca-texto. Os gráficos passam a usar azul, laranja e cinza.</span></span><span class="cvdsw" aria-hidden="true"><i style="background:#1f5fae"></i><i style="background:#c25a00"></i><i style="background:#8f8f88"></i></span></label>
-  <div class="card" style="margin-bottom:12px"><h2>Conta e sincronização</h2><div id="acctCfg"></div></div>
-  <div class="grid g2"><div class="card"><h2>Preferências</h2>
-    <div class="row" style="margin-bottom:10px"><label>Meta de nota <input type="number" id="goal" min="40" max="100" step="1" value="${S.meta.goal}" style="width:80px"></label></div>
-    <div class="row" style="margin-bottom:10px"><label>Comparar com <select id="ref"><option value="e26">Enamed 2026</option><option value="e25">Enamed 2025</option></select></label></div>
-    <label class="row small" style="margin-bottom:10px"><input type="checkbox" id="retry" ${S.meta.countRetries ? 'checked' : ''}> Contar questões refeitas na nota (a resposta nova substitui a anterior; deixa a nota mais otimista)</label>
-    </div>
-  <div class="card"><h2>Backup</h2><p class="small muted">${S.events.length} respostas · ${S.sims.length} simulados · ${Object.keys(S.marks).length} questões marcadas ou anotadas</p>
-    <div class="row"><button class="btn primary" id="exp">Baixar backup</button><label class="btn">Restaurar backup<input type="file" id="imp" accept=".json" hidden></label><span class="spacer"></span><button class="btn" id="wipe" style="color:var(--bad)">Apagar tudo</button></div></div></div>`;
-  $('#ref').value = S.meta.ref || 'e26';
-  $('#goal').onchange = e => { setMeta('goal', clamp(+e.target.value, 40, 100)); toast('Meta atualizada'); };
+  const p = typeof plan === 'function' ? plan() : { perDay: 20, days: [1, 2, 3, 4, 5, 6], exam: '' }, th = S.meta.theme || 'light', fs = S.meta.fs || 17;
+  const g = typeof alvo === 'function' ? alvo() : null, cloud = typeof SYNC !== 'undefined' && SYNC.user;
+  V().innerHTML = `<h1>Configurações</h1><p class="sub">${cloud ? 'Tudo fica salvo na sua conta e aparece igual no celular e no computador.' : 'Sem conta, as respostas ficam só neste navegador. Entre na conta para salvar na nuvem.'}</p>
+  <div class="cfggrid">
+  <section class="card cfg"><h2>Seu plano de estudo</h2><p class="small muted cfg-d">O piloto automático da tela Hoje segue estes números.</p>
+    <label class="cfgrow"><span><b>Questões por dia</b><span class="tiny faint">Revisões vencidas entram primeiro; o resto são novas.</span></span><input type="number" id="pd" min="5" max="120" step="5" value="${p.perDay}"></label>
+    <div class="cfgrow cfgcol"><span><b>Dias de estudo</b><span class="tiny faint">Nos outros dias a sequência não quebra.</span></span><div class="wdpick">${[1, 2, 3, 4, 5, 6, 0].map(d => `<button class="${p.days.includes(d) ? 'on' : ''}" data-wd="${d}" aria-pressed="${p.days.includes(d)}">${WD[d]}</button>`).join('')}</div></div>
+    <label class="cfgrow"><span><b>Data da prova</b><span class="tiny faint">Com ela o app calcula se o ritmo dá conta do banco.</span></span><input type="date" id="ex" value="${p.exam || ''}"></label>
+    <div class="cfgrow"><span><b>Meta de nota</b><span class="tiny faint">${g ? `Vem da sua meta em Nota de corte: ${esc(cap(g.e))}, ${esc(g.cid)}.` : 'Escolha a residência em Nota de corte e a meta se ajusta sozinha.'}</span></span>${g ? `<button class="btn ghost sm" data-go2="meta">Trocar meta</button>` : `<input type="number" id="goal" min="40" max="100" step="1" value="${S.meta.goal}">`}</div>
+  </section>
+  <section class="card cfg"><h2>Lembrete diário</h2><p class="small muted cfg-d">Um aviso no calendário do celular ou do computador, nos seus dias de estudo. Quem estuda no mesmo horário todo dia mantém a sequência com mais facilidade.</p>
+    <div class="cfgrow"><span><b>Horário</b><span class="tiny faint">${S.meta.remind ? `Último lembrete criado para ${S.meta.remind}.` : 'Nenhum lembrete criado ainda.'}</span></span><input type="time" id="rmt" value="${S.meta.remind || '19:00'}"></div>
+    <button class="btn primary" id="rmgo">Adicionar ao calendário</button>
+    <p class="tiny faint" style="margin:8px 0 0">Baixa um arquivo de evento (.ics). No celular, ao abrir, o app de calendário pergunta onde salvar.</p>
+  </section>
+  <section class="card cfg"><h2>Aparência</h2>
+    <div class="cfgrow"><span><b>Tema</b></span><div class="pill-toggle" id="cfgth">${[['light', 'Claro'], ['dark', 'Escuro'], ['auto', 'Automático']].map(([k, l]) => `<button data-t="${k}" class="${th === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+    <div class="cfgrow"><span><b>Tamanho da letra nas questões</b><span class="tiny faint" id="fsl">${fs} px</span></span><span class="row" style="gap:6px"><button class="btn ghost sm" id="fsm" aria-label="Diminuir a letra">A−</button><button class="btn ghost sm" id="fsp" aria-label="Aumentar a letra">A+</button></span></div>
+    <p class="fsprev" id="fsprev" style="font-size:${fs}px">Paciente de 54 anos chega ao pronto-socorro com dor torácica há 2 horas.</p>
+    <label class="cvdcard"><input type="checkbox" id="cvd" ${S.meta.cvd ? 'checked' : ''}><span><b>Modo daltônico</b><span class="small muted">Troca verde e vermelho por azul (certo) e laranja (errado), põe ✓ e ✗ nas alternativas, listras na resposta errada e símbolos no marca-texto.</span></span><span class="cvdsw" aria-hidden="true"><i style="background:#1f5fae"></i><i style="background:#c25a00"></i><i style="background:#8f8f88"></i></span></label>
+  </section>
+  <section class="card cfg"><h2>Conta e sincronização</h2><div id="acctCfg"></div></section>
+  <section class="card cfg"><h2>Nota</h2>
+    <label class="cfgrow"><span><b>Comparar com</b><span class="tiny faint">Prova usada no percentil e nos números do top 10%.</span></span><select id="ref"><option value="e26">Enamed 2026</option><option value="e25">Enamed 2025</option></select></label>
+    <label class="cfgrow"><span><b>Contar questões refeitas</b><span class="tiny faint">A resposta nova substitui a anterior. Deixa a nota mais otimista do que a prova real.</span></span><input type="checkbox" class="cfgchk" id="retry" ${S.meta.countRetries ? 'checked' : ''}></label>
+  </section>
+  <section class="card cfg"><h2>Seus dados</h2><p class="small muted cfg-d">${S.events.length.toLocaleString('pt-BR')} respostas · ${S.sims.length} simulados · ${Object.keys(S.marks).length} questões marcadas ou anotadas. O backup é uma cópia extra em arquivo.</p>
+    <div class="row"><button class="btn" id="exp">Baixar backup</button><label class="btn">Restaurar backup<input type="file" id="imp" accept=".json" hidden></label><span class="spacer"></span><button class="btn ghost" id="wipe" style="color:var(--bad)">Apagar tudo</button></div></section>
+  </div>`;
+  if ($('#ref')) $('#ref').value = S.meta.ref || 'e26';
+  if ($('#goal')) $('#goal').onchange = e => { setMeta('goal', clamp(+e.target.value, 40, 100)); toast('Meta atualizada'); };
   $('#ref').onchange = e => setMeta('ref', e.target.value);
   $('#retry').onchange = async e => { await setMeta('countRetries', e.target.checked); rebuild(); };
   $('#cvd').onchange = e => setCvd(e.target.checked);
+  $('#pd').onchange = async e => { await savePlan({ perDay: clamp(+e.target.value || 20, 5, 120) }); toast('Plano atualizado'); };
+  $('#ex').onchange = async e => { await savePlan({ exam: e.target.value }); toast('Data da prova salva'); };
+  V().querySelectorAll('[data-wd]').forEach(b => b.onclick = async () => {
+    const d = +b.dataset.wd, cur = plan().days, nx = cur.includes(d) ? cur.filter(x => x !== d) : [...cur, d];
+    if (!nx.length) { toast('Deixe pelo menos um dia de estudo'); return; }
+    await savePlan({ days: nx }); b.classList.toggle('on'); b.setAttribute('aria-pressed', nx.includes(d));
+  });
+  slidePills(V());
+  V().querySelectorAll('#cfgth button').forEach(b => b.onclick = () => setTheme(b.dataset.t));
+  const fsSet = async d => { const v = clamp((S.meta.fs || 17) + d, 13, 24); await setMeta('fs', v); $('#fsprev').style.fontSize = v + 'px'; $('#fsl').textContent = v + ' px'; };
+  $('#fsm').onclick = () => fsSet(-1); $('#fsp').onclick = () => fsSet(1);
+  $('#rmgo').onclick = () => { if (typeof reminderICS === 'function') reminderICS($('#rmt').value || '19:00'); };
+  if (typeof bindGo2 === 'function') bindGo2();
   if (typeof renderAccount === 'function') renderAccount();
-  
   $('#exp').onclick = () => {
     const blob = new Blob([JSON.stringify({ app: 'enamed-tri', v: 1, exportedAt: new Date().toISOString(), events: S.events, marks: Object.values(S.marks), sims: S.sims, meta: S.meta }, null, 1)], { type: 'application/json' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `lister-backup-${new Date().toISOString().slice(0, 10)}.json`; a.click(); toast('Backup baixado');

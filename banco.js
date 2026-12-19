@@ -187,7 +187,7 @@ VIEWS.banco = async () => {
   function practice(which) {
     const off = which === 'gr' ? [] : which === 'en' || which === 'rv' ? queue.off.filter(id => (BYID[id].rv ? 'rv' : 'en') === which) : queue.off;
     const gr = which === 'en' || which === 'rv' ? [] : queue.gr;
-    if (off.length) { openPractice(off, off[0]); if (gr.length) PQ.then = { q: gr }; }
+    if (off.length) { openPractice(off, off[0]); if (gr.length) PQ.then = { q: gr.slice(0, 20) }; }   // depois das oficiais, um bloco de 20 de graduação
     else if (gr.length) xOpen(gr, 0);
   }
   root.querySelector('#bqgo').onclick = () => practice('all');

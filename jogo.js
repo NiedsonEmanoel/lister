@@ -282,10 +282,10 @@ VIEWS.ranking = async () => {
 };
 /* apelido: só em Configurações */
 function nickCard() {
-  return `<div class="card" style="margin-bottom:12px"><h2>Apelido no ranking</h2>
+  return `<section class="card cfg"><h2>Apelido no ranking</h2>
     <p class="small muted" style="margin-top:-4px">É o nome que os outros alunos veem no ranking, ao lado do seu nível, pontos, sequência, conquistas e nota estimada. E-mail e respostas não aparecem.</p>
     <div class="row rjoinrow"><input id="cfgNick" maxlength="24" placeholder="Apelido" value="${esc(rankNick())}" autocomplete="nickname"><button class="btn primary" id="cfgNickOk">Salvar apelido</button></div>
-    <div class="tiny" id="cfgNickMsg" style="margin-top:6px"></div></div>`;
+    <div class="tiny" id="cfgNickMsg" style="margin-top:6px"></div></section>`;
 }
 async function saveNick() {
   const inp = $('#cfgNick'), msg = $('#cfgNickMsg'); if (!inp) return;
