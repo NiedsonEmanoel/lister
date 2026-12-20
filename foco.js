@@ -7,14 +7,23 @@
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(P)); } catch (e) {} };
   const today = () => new Date().toLocaleDateString('sv-SE');
   const wk = () => typeof weekKey === 'function' ? weekKey() : '';
-  function day() { // tempo de hoje, em segundos; a semana acumula em ws
-    const d = load(DKEY, { d: today(), est: 0, pau: 0, n: 0, wk: wk(), ws: 0 });
-    if (d.min != null && d.est == null) { d.est = d.min * 60; d.pau = 0; delete d.min; }
-    if (d.wk !== wk()) { d.wk = wk(); d.ws = 0; }
-    if (d.d !== today()) { d.d = today(); d.est = 0; d.pau = 0; d.n = 0; }
-    d.est = d.est || 0; d.pau = d.pau || 0; d.ws = d.ws || 0; d.n = d.n || 0; return d;
+  // O total do dia fica no servidor (campo f de ranking/{uid}). Cada aparelho guarda só o que ainda não subiu
+  // (PEND) e soma por transação, então celular e computador se somam em vez de um apagar o outro.
+  const uidK = () => typeof SYNC !== 'undefined' && SYNC.user ? SYNC.user.uid : 'anon';
+  let PEND = null, BASE = null, PUID = null;
+  function pend() {
+    if (!PEND || PUID !== uidK()) { PUID = uidK(); PEND = load('lister-foco-pend:' + PUID, { d: today(), wk: wk(), e: 0, p: 0, n: 0, ws: 0 });
+      const old = load(DKEY, {}); if (old.d === today() && old.est && !PEND.e) { PEND.e = old.est; PEND.p = old.pau || 0; PEND.n = old.n || 0; PEND.ws = old.ws || old.est; try { localStorage.removeItem(DKEY); } catch (e) {} } }
+    if (PEND.d !== today()) { PEND.d = today(); PEND.e = PEND.p = PEND.n = 0; }
+    if (PEND.wk !== wk()) { PEND.wk = wk(); PEND.ws = 0; }
+    return PEND;
   }
-  let D = null; const dsave = () => { try { localStorage.setItem(DKEY, JSON.stringify(D)); } catch (e) {} };
+  const psave = () => { try { localStorage.setItem('lister-foco-pend:' + PUID, JSON.stringify(PEND)); } catch (e) {} };
+  function day() { // o que aparece: total do servidor + o que este aparelho ainda não enviou
+    const q = pend(), b = BASE && BASE.u === uidK() ? BASE : {}, t = today(), w = wk(), sd = b.d === t, sw = b.wk === w;
+    return { d: t, wk: w, est: (sd ? b.e || 0 : 0) + q.e, pau: (sd ? b.p || 0 : 0) + q.p, n: (sd ? b.n || 0 : 0) + q.n, ws: (sw ? b.ws || 0 : 0) + q.ws };
+  }
+  let D = null;
   const hm = s => { s = Math.round(s / 60); const h = s / 60 | 0, m = s % 60; return h ? `${h}h ${String(m).padStart(2, '0')}min` : `${m}min`; };
   const hms = s => { s = Math.floor(s); const h = s / 3600 | 0, m = (s / 60 | 0) % 60; return `${h}:${String(m).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -230,16 +239,16 @@
   const started = () => T.run || (free() ? T.seg > 0 : T.left < len(T.mode));
   function acc() { // soma ao dia o tempo corrido desde a última chamada
     const now = Date.now();
-    if (!D || D.d !== today()) D = day();
+    const q = pend();
     if (T.run && T.last) { const dt = Math.min(900, (now - T.last) / 1000);
-      if (T.mode === 'f') { D.est += dt; D.ws += dt; } else D.pau += dt; T.seg += dt; }
-    T.last = T.run ? now : 0;
-    if (now - (acc.saved || 0) > 5000) { dsave(); acc.saved = now; }
+      if (T.mode === 'f') { q.e += dt; q.ws += dt; } else q.p += dt; T.seg += dt; }
+    T.last = T.run ? now : 0; D = day();
+    if (now - (acc.saved || 0) > 5000) { psave(); acc.saved = now; }
     if (now - (acc.pushed || 0) > 60000 && T.run) { acc.pushed = now; push(); }
   }
   function setMode(m, keep) { acc(); T.mode = m; T.run = false; T.seg = 0; T.left = len(m); clearInterval(T.iv); if (!keep) paintTimer(); pushSoon(); }
   function startT() { ac(); acc(); if (!free()) T.end = Date.now() + T.left * 1000; T.run = true; T.last = Date.now(); clearInterval(T.iv); T.iv = setInterval(tick, 250); paintTimer(); pushSoon(); }
-  function pauseT() { acc(); T.left = free() ? 0 : remain(); T.run = false; T.last = 0; clearInterval(T.iv); dsave(); paintTimer(); pushSoon(); }
+  function pauseT() { acc(); T.left = free() ? 0 : remain(); T.run = false; T.last = 0; clearInterval(T.iv); psave(); paintTimer(); pushSoon(); }
   function toggleT() {
     if (!free()) return T.run ? pauseT() : startT();
     if (T.run && T.mode === 'f') { setMode('p', true); startT(); }      // Livre: parar de estudar abre a contagem da pausa
@@ -249,23 +258,55 @@
   function tick() { acc(); if (!free() && remain() <= 0) finish(); else paintClock(); }
   function finish(skip) {
     acc(); clearInterval(T.iv); T.run = false;
-    if (free()) { setMode('f'); dsave(); return; }
-    if (T.mode === 'f') { if (!skip) { D.n++; dsave(); chime(); toast(`Ciclo de ${PRE[P.preset].f} min concluído. Hora da pausa.`, 5000); } const longa = T.cyc % 4 === 0; setMode(longa ? 'l' : 'p', true); }
+    if (free()) { setMode('f'); psave(); return; }
+    if (T.mode === 'f') { if (!skip) { pend().n++; psave(); chime(); toast(`Ciclo de ${PRE[P.preset].f} min concluído. Hora da pausa.`, 5000); } const longa = T.cyc % 4 === 0; setMode(longa ? 'l' : 'p', true); }
     else { if (!skip) { chime(); toast('Pausa acabou. Vamos ao próximo ciclo.', 5000); } T.cyc++; setMode('f', true); }
     paintTimer(); if (P.auto && !skip) startT();
   }
-  function resetT() { acc(); T.cyc = 1; setMode('f'); dsave(); }
-  addEventListener('pagehide', () => { acc(); dsave(); });
+  function resetT() { acc(); T.cyc = 1; setMode('f'); psave(); }
+  addEventListener('pagehide', () => { acc(); psave(); push(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { acc(); psave(); push(); } else { fetchBase(); } });
 
   // ---------- ranking de tempo de estudo (no registro do ranking que cada aluno já tem) ----------
   const ready = () => typeof SYNC !== 'undefined' && SYNC.user && SYNC.db && SYNC.fb && typeof rankRef === 'function';
-  const focoF = () => { if (!D) D = day(); return { d: D.d, e: Math.round(D.est), p: Math.round(D.pau), wk: D.wk, ws: Math.round(D.ws), on: !!(T.run && T.mode === 'f'), at: Date.now() }; };
-  if (typeof rankDoc === 'function') { const orig = rankDoc; rankDoc = st => Object.assign(orig(st), { f: focoF() }); }
-  let pT = 0; const pushSoon = () => { clearTimeout(pT); pT = setTimeout(push, 2500); };
-  async function push() {
+  const focoF = () => { D = day(); return { d: D.d, e: Math.round(D.est), p: Math.round(D.pau), n: D.n, wk: D.wk, ws: Math.round(D.ws), on: !!(T.run && T.mode === 'f'), at: Date.now() }; };
+  const clean = f => ({ d: typeof f.d === 'string' ? f.d : today(), e: +f.e || 0, p: +f.p || 0, n: +f.n || 0, wk: typeof f.wk === 'string' ? f.wk : wk(), ws: +f.ws || 0, on: !!f.on, at: +f.at || 0 });
+  // o ranking geral grava o registro inteiro; ele leva o total do servidor, nunca o deste aparelho
+  if (typeof rankDoc === 'function') { const orig = rankDoc; rankDoc = st => Object.assign(orig(st), { f: BASE && BASE.u === uidK() ? clean(BASE) : { d: today(), wk: wk(), e: 0, p: 0, n: 0, ws: 0, on: false, at: Date.now() } }); }
+  if (typeof rankPush === 'function') { const origP = rankPush; rankPush = async function () { await fetchBase(); return origP.apply(this, arguments); }; }
+  async function fetchBase() {
     if (!ready()) return;
-    try { await SYNC.fb.fs.setDoc(rankRef(), { f: focoF() }, { merge: true }); }
-    catch (e) { if (e && e.code === 'permission-denied' && typeof rankPush === 'function') rankPush(); else console.warn('[foco]', e); }
+    try { const sn = await SYNC.fb.fs.getDoc(rankRef()); BASE = Object.assign(clean((sn.exists() && sn.data().f) || {}), { u: uidK() }); D = day(); if (root && !root.hidden) { paintDay(); paintClock(); } }
+    catch (e) { console.warn('[foco] leitura', e); }
+  }
+  let pT = 0, pushing = false; const pushSoon = () => { clearTimeout(pT); pT = setTimeout(push, 2500); };
+  async function push() { // soma o pendente ao total do servidor, numa transação
+    if (!ready() || pushing) return;
+    if (navigator.onLine === false) { paintSync(true); return; }
+    pushing = true;
+    const { fs } = SYNC.fb, ref = rankRef(), q = pend(), snd = { d: q.d, wk: q.wk, e: q.e, p: q.p, n: q.n, ws: q.ws }, live = !!(T.run && T.mode === 'f');
+    try {
+      const nf = await fs.runTransaction(SYNC.db, async tx => {
+        const sn = await tx.get(ref); if (!sn.exists()) throw { code: 'sem-registro' };
+        const f = clean(sn.data().f || {}), t = today(), w = wk(), sd = f.d === t, sw = f.wk === w;
+        const o = { d: t, wk: w, e: Math.round((sd ? f.e : 0) + (snd.d === t ? snd.e : 0)), p: Math.round((sd ? f.p : 0) + (snd.d === t ? snd.p : 0)),
+          n: (sd ? f.n : 0) + (snd.d === t ? snd.n : 0), ws: Math.round((sw ? f.ws : 0) + (snd.wk === w ? snd.ws : 0)), on: live, at: Date.now() };
+        tx.set(ref, { f: o }, { merge: true }); return o;
+      });
+      BASE = Object.assign(nf, { u: uidK() });
+      ['e', 'p', 'n', 'ws'].forEach(k => { q[k] = Math.max(0, q[k] - snd[k]); }); psave(); D = day(); FR.cache = {};
+      push.ok = Date.now(); paintSync();
+    } catch (e) {
+      if (e && e.code === 'sem-registro' && typeof rankPush === 'function' && !push.retry) { pushing = false; push.retry = 1; try { await rankPush(); } finally { setTimeout(() => push.retry = 0, 30000); } return push(); }
+      console.warn('[foco] envio', e); paintSync(true);
+    } finally { pushing = false; }
+  }
+  addEventListener('online', () => push());
+  addEventListener('offline', () => paintSync(true));
+  function paintSync(err) {
+    const el = root && $('#fcsync'); if (!el) return;
+    el.textContent = err ? 'Sem conexão: o tempo fica guardado e sobe quando a internet voltar' : push.ok ? 'Salvo na sua conta' : '';
+    el.classList.toggle('err', !!err);
   }
   const FR = { cache: {}, kind: 'hoje', lim: 10 };
   async function rload(kind) {
@@ -313,7 +354,7 @@
         <div class="fc-time" id="fctime" aria-live="off">25:00</div>
         <div class="fc-ctl"><button class="fc-ib" id="fcreset" title="Recomeçar" aria-label="Recomeçar">${I.reset}</button><button class="fc-go" id="fcgo" aria-label="Começar">${I.play}</button><button class="fc-ib" id="fcskip" title="Pular para a próxima etapa" aria-label="Pular">${I.skip}</button></div>
         <p class="fc-sub" id="fcsub"></p>
-        <div class="fc-day" id="fcday"></div>
+        <div class="fc-day" id="fcday"></div><p class="fc-sync" id="fcsync"></p>
       </div>
       <div class="fc-radio" id="fcradio"><div class="fc-yt"><div id="fcyt"></div></div><div class="fc-rinfo"><b id="fcrn"></b><span id="fcra"></span><p id="fcrmsg" class="fc-rmsg" hidden></p></div>
         <div class="fc-rctl"><button class="fc-ib sm" data-r="-1" aria-label="Rádio anterior">${I.prev}</button><button class="fc-ib sm" data-r="1" aria-label="Próxima rádio">${I.next}</button></div></div>
@@ -450,14 +491,14 @@
   function open() {
     if (!root) build();
     lastFocus = document.activeElement; root.hidden = false; document.body.classList.add('focoopen');
-    D = day(); $('#fchello').innerHTML = hello(); paintRadio(); paintTimer(); stage.set(P.scene); stage.start();
-    paintLive(); clearInterval(open.lv); open.lv = setInterval(() => { if (!root.hidden) { FR.cache = {}; paintLive(); if (panel === 'rank') paintRank($('#fcpop')); } }, 60000);
+    D = day(); fetchBase(); $('#fchello').innerHTML = hello(); paintRadio(); paintTimer(); stage.set(P.scene); stage.start();
+    paintLive(); clearInterval(open.lv); open.lv = setInterval(() => { if (!root.hidden) { FR.cache = {}; if (!T.run) fetchBase(); paintLive(); if (panel === 'rank') paintRank($('#fcpop')); } }, 60000);
     Object.entries(P.snd).forEach(([k, v]) => { if (v > 0 && !LIVE[k] && SOUNDS[k]) try { setSound(k, v); } catch (e) {} });
     requestAnimationFrame(() => $('#fcgo').focus());
   }
   function hide() { if (!root || root.hidden) return; openPanel(''); root.hidden = true; document.body.classList.remove('focoopen'); stage.stop(); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); paintState(); if (lastFocus && lastFocus.focus) try { lastFocus.focus(); } catch (e) {} }
   function close() { hide(); const busy = T.run || anySound() || radioPlaying(); if (busy) toast('O foco continua no canto da tela. Toque nele para voltar.', 3500); }
-  function stopAll() { acc(); dsave(); Object.keys(LIVE).forEach(k => { const v = P.snd[k]; setSound(k, 0); P.snd[k] = v; }); save(); radioStop(); clearInterval(T.iv); T.run = false; T.cyc = 1; setMode('f', true); document.title = 'Lister'; paintState(); push(); }
+  function stopAll() { acc(); psave(); Object.keys(LIVE).forEach(k => { const v = P.snd[k]; setSound(k, 0); P.snd[k] = v; }); save(); radioStop(); clearInterval(T.iv); T.run = false; T.cyc = 1; setMode('f', true); document.title = 'Lister'; paintState(); push(); }
   window.openFoco = open;
 
   // menu: botão Foco no grupo Estudar

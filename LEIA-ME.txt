@@ -18,7 +18,12 @@ Foco (19/12/2026)
   Vaga-lumes. Com "menos movimento" ligado no sistema, o cenário fica parado.
 - Timer: Pomodoro 25+5, Longo 50+10, Profundo 90+20 (pausa longa a cada 4 ciclos) e Livre, um cronômetro como o do YPT:
   toque para estudar; toque de novo e começa a contar a pausa.
-- Conta o dia inteiro: estudo, pausas, ciclos e a semana. Fica no aparelho (lister-foco-dia) e vai para o ranking.
+- Conta o dia inteiro: estudo, pausas, ciclos e a semana. O total fica na conta, no servidor, e soma todos os aparelhos.
+  Cada aparelho guarda só o que ainda não enviou (lister-foco-pend:<uid>) e soma ao total por transação do Firestore,
+  então estudar no celular e no computador no mesmo dia dá a soma dos dois.
+- Quando envia: ao começar, pausar ou trocar de etapa (2,5 s depois), a cada 1 minuto enquanto conta, ao sair ou esconder
+  a aba, ao abrir o ranking e quando a internet volta. Sem internet, o tempo fica guardado no aparelho e sobe depois;
+  a página avisa "Sem conexão".
 - Ranking de tempo de estudo (Hoje e Semana) dentro do próprio Foco, com quem está "estudando agora" (ponto verde,
   some 3 min depois da última atualização). O tempo é gravado no campo f do registro que cada aluno já tem em ranking/{uid};
   as regras atuais do Firestore já aceitam, não precisa publicar nada.
