@@ -12,6 +12,16 @@ Menu (desde 18/12/2026)
   Configurações fica no pé do menu. O rodapé mostra só o nível, a conta e o tema (claro, escuro, automático).
   O modo daltônico fica em Configurações.
 
+Story do dia (20/12/2026)
+- No Foco, o botão "Story do dia" (canto de cima) monta uma imagem 1080 × 1920 para os stories do Instagram, com o
+  cenário escolhido ao fundo.
+- Entra: tempo de foco do dia, pausas e semana; questões de hoje (Enamed, Revalida e graduação) com o acerto; e três
+  destes, na ordem: dias seguidos (só se for 1 ou mais), posição no ranking de hoje, nota estimada, semana, ciclos, pausas.
+- "Também fiz hoje": a pessoa escreve o que fez fora do app (aula, flashcards, resumo). Até 8 por dia, 5 aparecem na
+  imagem. Fica na conta em users/{uid}/foco/{dia}, então aparece no celular e no computador.
+- No celular, "Compartilhar" abre a folha do sistema (dá para escolher Instagram › Stories). No computador, "Baixar imagem".
+- Topo e rodapé da imagem ficam livres para a barra e a caixa de resposta do Instagram.
+
 Foco (19/12/2026)
 - Novo item "Foco" no menu, em Estudar. Abre em tela cheia por cima do app (foco.js).
 - Cenários animados desenhados no próprio app, sem imagens de terceiros: Chuva na janela, Noite estrelada, Entardecer e

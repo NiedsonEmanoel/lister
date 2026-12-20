@@ -348,7 +348,7 @@
     root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-label', 'Modo foco');
     root.innerHTML = `<canvas class="fc-cv" aria-hidden="true"></canvas><div class="fc-shade"></div>
       <header class="fc-top"><div class="fc-brand"><img src="img/lister-128.png" width="26" height="26" alt="">Foco</div><span class="fc-hello" id="fchello"></span><button class="fc-live" id="fclive" hidden></button>
-        <div class="fc-topr"><button class="fc-ib" id="fcfull" title="Tela cheia (F)" aria-label="Tela cheia">${I.full}</button><button class="fc-ib" id="fcclose" title="Sair do foco (Esc)" aria-label="Sair do foco">${I.close}</button></div></header>
+        <div class="fc-topr"><button class="fc-share" id="fcshare" title="Gerar story do dia">${ico('<rect x="5" y="2.5" width="10" height="15" rx="2.5"/><path d="M10 6v6M7.5 8.5L10 6l2.5 2.5"/>')}<span>Story do dia</span></button><button class="fc-ib" id="fcfull" title="Tela cheia (F)" aria-label="Tela cheia">${I.full}</button><button class="fc-ib" id="fcclose" title="Sair do foco (Esc)" aria-label="Sair do foco">${I.close}</button></div></header>
       <div class="fc-mid">
         <div class="fc-modes" role="tablist">${['f', 'p', 'l'].map(m => `<button data-m="${m}" role="tab">${LAB[m]}</button>`).join('')}</div>
         <div class="fc-time" id="fctime" aria-live="off">25:00</div>
@@ -371,7 +371,7 @@
 
     $('#fcgo').onclick = toggleT; $('#fclive').onclick = e => { e.stopPropagation(); openPanel('rank'); }; $('#fcreset').onclick = resetT; $('#fcskip').onclick = () => finish(true);
     root.querySelectorAll('[data-m]').forEach(b => b.onclick = () => setMode(b.dataset.m));
-    $('#fcclose').onclick = close; $('#fcfull').onclick = full;
+    $('#fcclose').onclick = close; $('#fcshare').onclick = storyOpen; $('#fcfull').onclick = full;
     $('#fcq').onclick = () => { hide(); if (typeof startToday === 'function') startToday(); };
     root.querySelectorAll('[data-r]').forEach(b => b.onclick = () => radioPlay(P.st + +b.dataset.r));
     root.querySelectorAll('.fc-dock [data-p]').forEach(b => b.onclick = e => { e.stopPropagation(); openPanel(panel === b.dataset.p ? '' : b.dataset.p); });
@@ -385,6 +385,8 @@
   }
   function key(e) {
     if (root.hidden || e.target.closest('input,textarea,select')) return;
+    const sto = $('#fcstory');
+    if (sto && !sto.hidden) { if (e.key === 'Escape') { e.preventDefault(); sto.hidden = true; } return; }
     if (e.key === 'Escape') { e.preventDefault(); if (panel) openPanel(''); else close(); }
     else if (e.key === ' ' && !e.target.closest('button')) { e.preventDefault(); toggleT(); }
     else if (e.key === 'f' || e.key === 'F') full();
@@ -499,6 +501,131 @@
   function hide() { if (!root || root.hidden) return; openPanel(''); root.hidden = true; document.body.classList.remove('focoopen'); stage.stop(); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); paintState(); if (lastFocus && lastFocus.focus) try { lastFocus.focus(); } catch (e) {} }
   function close() { hide(); const busy = T.run || anySound() || radioPlaying(); if (busy) toast('O foco continua no canto da tela. Toque nele para voltar.', 3500); }
   function stopAll() { acc(); psave(); Object.keys(LIVE).forEach(k => { const v = P.snd[k]; setSound(k, 0); P.snd[k] = v; }); save(); radioStop(); clearInterval(T.iv); T.run = false; T.cyc = 1; setMode('f', true); document.title = 'Lister'; paintState(); push(); }
+
+  // ---------- story do dia (1080 × 1920) ----------
+  const dstr = ts => new Date(ts).toLocaleDateString('sv-SE');
+  function qHoje() {
+    const t = today(); let n = 0, ok = 0;
+    for (const e of (typeof S !== 'undefined' && S.events) || []) if (e.ts && dstr(e.ts) === t) { n++; if (e.correct) ok++; }
+    const pre = 'lister-x:' + uidK() + ':';
+    for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (!k || !k.startsWith(pre)) continue;
+      try { const m = JSON.parse(localStorage.getItem(k)) || {}; for (const id in m) { const v = m[id]; if (v && v[2] && dstr(v[2]) === t) { n++; if (v[1]) ok++; } } } catch (e) {} }
+    return { n, ok };
+  }
+  // "Feito hoje": o que a pessoa declara ter feito fora do app; fica na conta (users/{uid}/foco/{dia})
+  const FE = { d: '', it: [] };
+  const feKey = () => 'lister-feito:' + uidK();
+  const feRef = () => SYNC.fb.fs.doc(SYNC.db, 'users', SYNC.user.uid, 'foco', today());
+  function feLoadLocal() { const x = load(feKey(), { d: today(), it: [] }); FE.d = today(); FE.it = x.d === today() ? (x.it || []).slice(0, 8) : []; }
+  async function feLoad() {
+    feLoadLocal(); if (!ready()) return;
+    try { const sn = await SYNC.fb.fs.getDoc(feRef()); const r = sn.exists() ? (sn.data().it || []) : [];
+      const all = [...r]; FE.it.forEach(x => { if (!all.includes(x)) all.push(x); }); FE.it = all.slice(0, 8); feSaveLocal(); } catch (e) { console.warn('[feito]', e); }
+  }
+  const feSaveLocal = () => { try { localStorage.setItem(feKey(), JSON.stringify({ d: FE.d, it: FE.it })); } catch (e) {} };
+  let feT = 0;
+  function feSave() { feSaveLocal(); clearTimeout(feT); feT = setTimeout(async () => { if (!ready()) return; try { await SYNC.fb.fs.setDoc(feRef(), { it: FE.it, u: SYNC.fb.fs.serverTimestamp() }); } catch (e) { console.warn('[feito]', e); } }, 1200); }
+
+  const rr = (c, x, y, w, h, r) => { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); };
+  const fit = (c, t, w) => { if (c.measureText(t).width <= w) return t; while (t.length > 1 && c.measureText(t + '…').width > w) t = t.slice(0, -1); return t.trimEnd() + '…'; };
+  const MES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+  const SEM = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+  function flame(c, x, y, k) { c.save(); c.translate(x, y); c.scale(k, k); c.beginPath(); c.moveTo(10, 17); c.bezierCurveTo(7, 17, 5, 15, 5, 12.4); c.bezierCurveTo(5, 9.9, 7, 8.4, 7.5, 6); c.bezierCurveTo(9.5, 7.5, 10, 9, 10, 10); c.bezierCurveTo(11, 9, 11.4, 7, 11, 5); c.bezierCurveTo(14, 6.6, 15, 9.6, 15, 12.4); c.bezierCurveTo(15, 15, 13, 17, 10, 17); c.closePath(); c.restore(); }
+  let LOGO = null;
+  async function storyData() {
+    acc(); const d = day(), q = qHoje(), g = typeof gameStats === 'function' ? ((typeof GLAST !== 'undefined' && GLAST) || gameStats()) : {};
+    let pos = null, tot = null;
+    if (ready() && d.est >= 60) { try { await push(); const r = await rload('hoje'); const i = r.rows.findIndex(x => x.uid === SYNC.user.uid); if (i >= 0) { pos = i + 1; tot = r.rows.length; } } catch (e) {} }
+    return { d, q, seq: typeof streak === 'function' ? streak() : (g.streak || 0), nota: g.nota, pos, tot, nick: typeof rankNick === 'function' ? rankNick() : '' };
+  }
+  async function drawStory(cv, x) {
+    const W = 1080, H = 1920, c = cv.getContext('2d'); cv.width = W; cv.height = H;
+    try { await Promise.all([document.fonts.load('600 200px Onest'), document.fonts.load('500 40px Onest'), document.fonts.load('400 40px Inter')]); } catch (e) {}
+    if (!LOGO) { LOGO = new Image(); LOGO.src = 'img/lister-128.png'; try { await LOGO.decode(); } catch (e) {} }
+    const sc = SCENES[P.scene] || SCENES.chuva; sc.bg(c, W, H); const st = sc.init(W, H); for (let i = 0; i < 3; i++) sc.frame(c, W, H, st, .016, 4 + i * .3);
+    let g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(8,8,14,.30)'); g.addColorStop(.45, 'rgba(8,8,14,.42)'); g.addColorStop(1, 'rgba(8,8,14,.78)'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+    const F = (w, px, fam = 'Onest') => `${w} ${px}px ${fam}, Inter, system-ui, sans-serif`;
+    const L = 96, R = W - 96; c.textBaseline = 'alphabetic'; c.fillStyle = '#fff';
+    // topo (abaixo da faixa que o Instagram cobre)
+    if (LOGO && LOGO.complete && LOGO.naturalWidth) { c.save(); rr(c, L, 230, 64, 64, 16); c.clip(); c.drawImage(LOGO, L, 230, 64, 64); c.restore(); }
+    c.font = F(600, 40); c.fillText('Lister', L + 84, 275);
+    const now = new Date(); c.font = F(500, 32); c.textAlign = 'right'; c.fillStyle = 'rgba(255,255,255,.78)';
+    c.fillText(`${SEM[now.getDay()]}, ${now.getDate()} de ${MES[now.getMonth()]}`, R, 274); c.textAlign = 'left';
+    // tempo de estudo
+    c.fillStyle = 'rgba(255,255,255,.78)'; c.font = F(600, 30); c.fillText('HOJE EU ESTUDEI', L, 470);
+    const h = Math.floor(x.d.est / 3600), m = Math.round(x.d.est / 60) % 60;
+    c.fillStyle = '#fff'; let xx = L;
+    const big = (t, sz) => { c.font = F(600, sz); c.fillText(t, xx, 660); xx += c.measureText(t).width; };
+    const small = t => { c.font = F(600, 84); c.fillText(t, xx + 8, 660); xx += c.measureText(t).width + 40; };
+    if (h) { big(String(h), 220); small('h'); } big(String(m).padStart(h ? 2 : 1, '0'), 220); small('min');
+    c.font = F(500, 34); c.fillStyle = 'rgba(255,255,255,.82)';
+    c.fillText(`de foco${x.d.pau >= 60 ? ` · ${hm(x.d.pau)} de pausa` : ''}${x.d.ws > x.d.est + 59 ? ` · ${hm(x.d.ws)} na semana` : ''}`, L, 730);
+    // cartões
+    const opt = [
+      x.seq > 0 && ['Dias seguidos', String(x.seq), x.seq === 1 ? 'dia com a meta cumprida' : 'com a meta cumprida', 'flame'],
+      x.pos && ['Ranking de hoje', `${x.pos}º`, `de ${x.tot} ${x.tot === 1 ? 'estudante' : 'estudantes'}`],
+      x.nota != null && ['Nota estimada', x.nota.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }), 'na escala do Enamed'],
+      x.d.ws >= 60 && ['Na semana', hm(x.d.ws), 'de foco'],
+      ['Ciclos de foco', String(x.d.n), 'concluídos hoje'], ['Pausas', hm(x.d.pau), 'hoje']
+    ].filter(Boolean);
+    const cards = [['Questões', x.q.n.toLocaleString('pt-BR'), x.q.n ? `${Math.round(100 * x.q.ok / x.q.n)}% de acerto` : 'respondidas hoje'], ...opt.slice(0, 3)];
+    const cw = (R - L - 24) / 2, ch = 230;
+    cards.forEach(([lab, v, sub, ic], i) => { const cx = L + (i % 2) * (cw + 24), cy = 800 + Math.floor(i / 2) * (ch + 24);
+      rr(c, cx, cy, cw, ch, 36); c.fillStyle = 'rgba(255,255,255,.12)'; c.fill(); c.strokeStyle = 'rgba(255,255,255,.2)'; c.lineWidth = 2; c.stroke();
+      c.fillStyle = 'rgba(255,255,255,.75)'; c.font = F(500, 30); c.fillText(lab, cx + 36, cy + 64);
+      let vx = cx + 36; if (ic) { flame(c, vx - 6, cy + 74, 4.4); c.fillStyle = '#ffb36b'; c.fill(); vx += 70; }
+      c.fillStyle = '#fff'; let fz = 92; c.font = F(600, fz); while (fz > 48 && c.measureText(v).width > cw - 72 - (vx - cx - 36)) { fz -= 4; c.font = F(600, fz); } c.fillText(fit(c, v, cw - 72 - (vx - cx - 36)), vx, cy + 160);
+      c.fillStyle = 'rgba(255,255,255,.72)'; c.font = F(400, 27, 'Inter'); c.fillText(fit(c, sub, cw - 72), cx + 36, cy + 204); });
+    // feito hoje
+    let y = 800 + 2 * (ch + 24) + 70;
+    const items = FE.it.filter(Boolean).slice(0, 5);
+    if (items.length) {
+      c.fillStyle = 'rgba(255,255,255,.78)'; c.font = F(600, 30); c.fillText('TAMBÉM FIZ HOJE', L, y); y += 28;
+      items.forEach(t => { y += 66; c.beginPath(); c.arc(L + 20, y - 12, 20, 0, 7); c.fillStyle = '#7ee2a8'; c.fill();
+        c.strokeStyle = '#10301f'; c.lineWidth = 5; c.lineCap = 'round'; c.lineJoin = 'round'; c.beginPath(); c.moveTo(L + 11, y - 12); c.lineTo(L + 18, y - 4); c.lineTo(L + 30, y - 20); c.stroke();
+        c.fillStyle = '#fff'; c.font = F(500, 38); c.fillText(fit(c, t, R - L - 64), L + 64, y); });
+    }
+    // rodapé (acima da faixa de resposta do Instagram)
+    c.fillStyle = 'rgba(255,255,255,.85)'; c.font = F(600, 32);
+    if (x.nick) c.fillText(x.nick, L, H - 290);
+    c.fillStyle = 'rgba(255,255,255,.6)'; c.font = F(500, 28); c.fillText('Treinando para o Enamed com o Lister', L, H - 246);
+    c.textAlign = 'right'; c.fillText(location.hostname && !/^(127\.|localhost)/.test(location.hostname) ? location.hostname : 'lister.glia.med.br', R, H - 246); c.textAlign = 'left';
+  }
+  let SX = null;
+  async function storyOpen() {
+    openPanel(''); acc();
+    let el = $('#fcstory');
+    if (!el) { el = document.createElement('div'); el.id = 'fcstory'; el.className = 'fc-story'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Story do dia'); root.appendChild(el); }
+    el.hidden = false;
+    el.innerHTML = `<div class="fc-st-in"><div class="fc-st-prev"><canvas id="fcstcv" width="1080" height="1920" aria-label="Prévia do story"></canvas><span class="fc-st-load">Montando…</span></div>
+      <div class="fc-st-side"><div class="fc-st-h"><h3>Story do seu dia</h3><button class="fc-ib sm" id="fcstx" aria-label="Fechar">${I.close}</button></div>
+        <p class="fc-hint">Foco, questões e sequência saem do app. Abaixo, o que mais você fez hoje (aparece até 5).</p>
+        <ul class="fc-fe" id="fcfe"></ul>
+        <form class="fc-fe-add" id="fcfeadd"><input id="fcfein" maxlength="60" placeholder="Ex.: Aula de arritmias, 40 flashcards" autocomplete="off"><button class="fc-ib sm" aria-label="Adicionar">+</button></form>
+        <div class="fc-fe-chips">${['Assisti aula de ', 'Revisei flashcards', 'Fiz resumo de ', 'Li o capítulo de '].map(t => `<button type="button" data-fc="${t}">${t.trim()}</button>`).join('')}</div>
+        <div class="fc-st-act"><button class="fc-st-go" id="fcstshare">Compartilhar</button><button class="fc-st-dl" id="fcstdl">Baixar imagem</button></div>
+        <p class="fc-hint" id="fcstnote"></p></div></div>`;
+    const cv = el.querySelector('#fcstcv');
+    const redraw = async () => { el.querySelector('.fc-st-load').hidden = false; await drawStory(cv, SX); el.querySelector('.fc-st-load').hidden = true; };
+    const list = () => { el.querySelector('#fcfe').innerHTML = FE.it.map((t, i) => `<li><span>${H(t)}</span><button class="fc-ib sm" data-del="${i}" aria-label="Tirar: ${H(t)}">${I.close}</button></li>`).join('') || '<li class="empty">Nada ainda. É opcional.</li>';
+      el.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { FE.it.splice(+b.dataset.del, 1); feSave(); list(); redraw(); }); };
+    el.querySelector('#fcstx').onclick = () => { el.hidden = true; };
+    el.onclick = e => { if (e.target === el) el.hidden = true; };
+    const inp = el.querySelector('#fcfein');
+    el.querySelector('#fcfeadd').onsubmit = e => { e.preventDefault(); const t = inp.value.replace(/\s+/g, ' ').trim(); if (!t) return; if (FE.it.length >= 8) { toast('Até 8 itens por dia.'); return; } FE.it.push(t); inp.value = ''; feSave(); list(); redraw(); };
+    el.querySelectorAll('[data-fc]').forEach(b => b.onclick = () => { inp.value = b.dataset.fc; inp.focus(); if (!/ $/.test(b.dataset.fc)) el.querySelector('#fcfeadd').requestSubmit(); });
+    const file = () => new Promise(res => cv.toBlob(b => res(new File([b], `lister-${today()}.png`, { type: 'image/png' })), 'image/png'));
+    const canShare = !!(navigator.canShare && navigator.share);
+    const shareBtn = el.querySelector('#fcstshare'), note = el.querySelector('#fcstnote');
+    if (!canShare) { shareBtn.hidden = true; el.querySelector('#fcstdl').classList.add('fc-st-go'); note.textContent = 'Baixe a imagem e poste nos stories pelo Instagram.'; }
+    shareBtn.onclick = async () => { const f = await file();
+      if (navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f], title: 'Meu dia no Lister' }); } catch (e) { if (e.name !== 'AbortError') toast('Não deu para compartilhar. Baixe a imagem.'); } }
+      else { dl(f); } };
+    const dl = f => { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast('Imagem salva. Poste nos stories pelo Instagram.', 4000); };
+    el.querySelector('#fcstdl').onclick = async () => dl(await file());
+    await feLoad(); list();
+    SX = await storyData(); await redraw();
+  }
   window.openFoco = open;
 
   // menu: botão Foco no grupo Estudar

@@ -1,7 +1,7 @@
 /* Questões extras: banco à parte, carregado por disciplina só quando o aluno abre.
    Não entra na nota TRI, no plano do dia, nas estatísticas, nas conquistas nem no ranking.
    Progresso: localStorage (por conta) + Firestore em users/{uid}/extras/{disciplina}. */
-const XV = '202612191830';
+const XV = '202612201430';
 const XT = { on: false, idx: null, data: {}, f: { d: '', s: '', lv: '', st: '', q: '', ord: 'cod' }, lim: 150, prog: {}, synced: {}, run: null, err: '' };
 const XLV = ['Fácil', 'Médio', 'Difícil'];
 const XGRP = { c: 'Clínica e especialidades', b: 'Ciclo básico', m: 'Módulos da graduação' };
