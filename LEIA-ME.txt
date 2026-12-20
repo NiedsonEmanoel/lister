@@ -12,6 +12,18 @@ Menu (desde 18/12/2026)
   Configurações fica no pé do menu. O rodapé mostra só o nível, a conta e o tema (claro, escuro, automático).
   O modo daltônico fica em Configurações.
 
+Conquistas e pontos do Foco (20/12/2026)
+- 5 pontos no ranking geral por hora cheia de foco (XP.foco em jogo.js), somados ao total e à semana.
+- Nova categoria "Foco" nas conquistas, com 9: Primeira hora, 10 h, 50 h e 200 h de foco; Quatro pomodoros (4 ciclos
+  num dia); Maratona (4 h num dia); Imersão (8 h num dia); Semana de foco (20 h numa semana); Sete dias de foco
+  (7 dias seguidos com pelo menos 1 h). A platina passa a exigir 40 conquistas.
+- Para isso o campo f do ranking guarda também o histórico: tt (total de sempre), bd/bw/bn (melhor dia, semana e
+  ciclos num dia), fs/fb (dias seguidos com 1 h+, atual e melhor) e fl (último dia contado). Quem já usava começa o
+  total a partir do que estudou nesta semana. As regras do Firestore conferem esses campos do mesmo jeito.
+- Correção: quando o envio do Foco e a gravação do ranking geral aconteciam juntos, a gravação geral podia regravar o
+  tempo antigo; agora o app confere e reenvia o que se perdeu.
+- O botão pequeno do Foco (quando ele está fechado com algo ligado) fica no canto direito, sem cobrir o menu.
+
 Ranking mais leve e regras contra fraude (20/12/2026)
 - Leituras: o ranking do Foco não lê mais o registro de todo mundo. O tempo do dia fica também em f.dd.d<AAAAMMDD> (e o
   da semana em f.wd.w<semana>), e o Firestore devolve só os 10, 30 ou 50 primeiros já ordenados. Posição, total e

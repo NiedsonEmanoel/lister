@@ -3,7 +3,7 @@
    O ranking é opcional: quem entra publica só apelido, pontos, nível, sequência, conquistas e nota estimada em ranking/{uid}. */
 
 /* ---------------- pontos e níveis ---------------- */
-const XP = { resp: 10, acerto: 5, meta: 25, sim: 100 };
+const XP = { resp: 10, acerto: 5, meta: 25, sim: 100, foco: 5 };   // foco: por hora cheia de foco (foco.js)
 const LVL_T = n => 50 * n * (n - 1);                 // pontos para chegar ao nível n (1 = 0, 2 = 100, 3 = 300, 5 = 1.000…)
 const lvlOf = xp => { let n = 1; while (LVL_T(n + 1) <= xp) n++; return n; };
 const TITULOS = [[1, 'Calouro'], [3, 'Ciclo básico'], [5, 'Ciclo clínico'], [8, 'Interno'], [12, 'R1'], [16, 'R2'], [21, 'R3'], [27, 'Preceptor'], [35, 'Chefe de serviço']];
@@ -42,6 +42,8 @@ function gameStats() {
   for (const [k, v] of Object.entries(done)) if (v.n >= p.perDay && isStudyDay(kdate(k), p)) { xp += XP.meta; if (+kdate(k) >= ws) wxp += XP.meta; }
   const sims = S.sims.filter(s => s.finishedAt);
   for (const s of sims) { xp += XP.sim; if (s.finishedAt >= ws) wxp += XP.sim; }
+  const fz = (typeof FOCO_STATS === 'function' && FOCO_STATS()) || { tt: 0, ws: 0, e: 0, bd: 0, bw: 0, bn: 0, fs: 0, fb: 0 };
+  xp += XP.foco * Math.floor(fz.tt / 3600); wxp += XP.foco * Math.floor(fz.ws / 3600);
   const lvl = lvlOf(xp);
   const m = MODEL, scored = m && m.nScored >= 20, nt = scored ? nota(m.theta) : null;
   let rvEd = [0, 1];   // edição do Revalida mais completa: [feitas, total]
@@ -51,7 +53,7 @@ function gameStats() {
   return {
     xp, wxp, lvl, titulo: tituloOf(lvl), lo: LVL_T(lvl), hi: LVL_T(lvl + 1),
     n: S.events.length, bestRun, certN, certOk, revN, early, night, areas: areas.size,
-    en: enSeen.size, rv: rvSeen.size, rvAns, rvOk, rvEd, gr, tri, sims: sims.length, streak: streak(done, p), best: bestStreak(done, p), nota: nt, nScored: m ? m.nScored : 0,
+    en: enSeen.size, rv: rvSeen.size, rvAns, rvOk, rvEd, gr, tri, sims: sims.length, streak: streak(done, p), best: bestStreak(done, p), nota: nt, nScored: m ? m.nScored : 0, foco: fz,
   };
 }
 
@@ -96,6 +98,8 @@ const GLYPH = {
   layers: '<path d="M12 4l8 4-8 4-8-4z"/><path d="M4 12l8 4 8-4"/><path d="M4 16l8 4 8-4"/>',
   shelf: '<path d="M5 5h3v14H5zM10 5h3v14h-3z"/><path d="M15 6.2l2.9-.8 3 13.6-2.9.8z"/>',
   plat: '<path d="M6.6 9.6L5.6 4.4l3.7 2.8L12 3.4l2.7 3.8 3.7-2.8-1 5.2z"/><circle cx="12" cy="15.6" r="4.4"/><circle cx="12" cy="15.6" r="2.5" fill="currentColor" stroke="none"/>',
+  hour: '<path d="M7 4h10M7 20h10"/><path d="M8.5 4c0 4.6 7 3.8 7 8s-7 3.4-7 8M15.5 4c0 4.6-7 3.8-7 8s7 3.4 7 8"/>',
+  tomato: '<circle cx="12" cy="13.6" r="6.2"/><path d="M12 7.4V4.6M9 6.4l3 1 3-1"/>',
   book: '<path d="M5 6.5C7.5 5.5 10 5.5 12 7c2-1.5 4.5-1.5 7-.5V18c-2.5-1-5-1-7 .5-2-1.5-4.5-1.5-7-.5z"/><path d="M12 7v11.5"/>',
 };
 const BADGES = [
@@ -129,6 +133,15 @@ const BADGES = [
   { id: 'calib', g: 'scale', t: 2, n: 'Certeza calibrada', d: 'Marque "tenho certeza" em 50 respostas e acerte pelo menos 85% delas.', p: s => s.certN < 50 ? [s.certN, 50] : [Math.min(85, Math.floor(100 * s.certOk / s.certN)), 85] },
   { id: 'rev50', g: 'repeat', t: 2, n: 'Revisor', d: 'Refaça 50 questões pelo menos um dia depois de ter respondido.', p: s => [s.revN, 50] },
   { id: 'early', g: 'sun', t: 1, n: 'Madrugador', d: 'Responda 10 questões entre 4h e 7h da manhã.', p: s => [s.early, 10] },
+  { id: 'f1', g: 'hour', t: 1, n: 'Primeira hora de foco', d: 'Some 1 hora de estudo no Foco.', p: s => [Math.min(60, Math.floor(s.foco.tt / 60)), 60] },
+  { id: 'f10', g: 'hour', t: 1, n: 'Dez horas de foco', d: 'Some 10 horas de estudo no Foco.', p: s => [Math.floor(s.foco.tt / 3600), 10] },
+  { id: 'f50', g: 'hour', t: 2, n: 'Cinquenta horas de foco', d: 'Some 50 horas de estudo no Foco.', p: s => [Math.floor(s.foco.tt / 3600), 50] },
+  { id: 'f200', g: 'hour', t: 3, n: 'Duzentas horas de foco', d: 'Some 200 horas de estudo no Foco.', p: s => [Math.floor(s.foco.tt / 3600), 200] },
+  { id: 'fp4', g: 'tomato', t: 1, n: 'Quatro pomodoros', d: 'Complete 4 ciclos de foco no mesmo dia.', p: s => [s.foco.bn, 4] },
+  { id: 'fd4', g: 'bolt', t: 2, n: 'Maratona', d: 'Estude 4 horas no Foco no mesmo dia.', p: s => [Math.floor(s.foco.bd / 60), 240] },
+  { id: 'fd8', g: 'bolt', t: 3, n: 'Imersão', d: 'Estude 8 horas no Foco no mesmo dia.', p: s => [Math.floor(s.foco.bd / 60), 480] },
+  { id: 'fw20', g: 'chart', t: 2, n: 'Semana de foco', d: 'Estude 20 horas no Foco na mesma semana (segunda a domingo).', p: s => [Math.floor(s.foco.bw / 3600), 20] },
+  { id: 'fs7', g: 'flame', t: 2, n: 'Sete dias de foco', d: 'Estude pelo menos 1 hora no Foco em 7 dias seguidos.', p: s => [s.foco.fb, 7] },
   { id: 'night', g: 'moon', t: 1, n: 'Plantão noturno', d: 'Responda 10 questões entre meia-noite e 4h.', p: s => [s.night, 10] },
 ];
 const PLAT = { id: 'plat', g: 'plat', t: 4, cat: 'plat', n: 'Eu venci o INEP', d: 'Tenha todas as outras conquistas e marque que passou na residência.',
@@ -137,8 +150,9 @@ BADGES.push(PLAT);
 const othersDone = s => { const got = S.meta.badges || {}; return BADGES.filter(b => b.t < 4 && (got[b.id] || badgeOk(b, s))).length; };
 const N_EN_OK = ITEMS.filter(i => !i.rv && i.gab).length, N_RV_OK = ITEMS.filter(i => i.rv && i.gab).length;
 const TIER = { 1: 'Bronze', 2: 'Prata', 3: 'Ouro', 4: 'Platina' };
-const BCAT = { geral: 'Estudo', en: 'Enamed', rv: 'Revalida', gr: 'Graduação' };
+const BCAT = { geral: 'Estudo', foco: 'Foco', en: 'Enamed', rv: 'Revalida', gr: 'Graduação' };
 const BCAT_OF = { prof: 'en', n70: 'en', top10: 'en', en300: 'en', sim1: 'en', sim3: 'en', rv50: 'rv', rvEd: 'rv', rv70: 'rv', rv800: 'rv',
+  f1: 'foco', f10: 'foco', f50: 'foco', f200: 'foco', fp4: 'foco', fd4: 'foco', fd8: 'foco', fw20: 'foco', fs7: 'foco',
   gr1: 'gr', gr100: 'gr', gr1000: 'gr', gr5000: 'gr', grDisc: 'gr', grFull: 'gr', gr80: 'gr' };
 BADGES.forEach(b => { if (b.t < 4) b.cat = BCAT_OF[b.id] || 'geral'; });
 let BFILT = '';
@@ -265,7 +279,7 @@ function levelCard(s) {
 VIEWS.ranking = async () => {
   const s = GLAST || gameStats(); GLAST = s;
   const on = rankOn();
-  V().innerHTML = `<h1>Ranking</h1><p class="sub">Pontos por questão respondida, acerto, meta do dia cumprida e simulado terminado. Os outros alunos veem só o seu apelido.</p>
+  V().innerHTML = `<h1>Ranking</h1><p class="sub">Pontos por questão respondida, acerto, meta do dia cumprida, simulado terminado e cada hora de foco. Os outros alunos veem só o seu apelido.</p>
   ${levelCard(s)}
   <div class="card" style="margin-top:14px" id="rjoin">${on ? `<div class="row rjoin-me"><span class="small" style="flex:1 1 220px">Você aparece como <b>${esc(rankNick())}</b>${/\.$/.test(rankNick()) ? '' : '.'}</span><span class="spacer"></span><button class="btn ghost sm" id="rcfg">Trocar apelido em Configurações</button></div>`
     : `<p class="small muted" style="margin:0">Entre na sua conta para aparecer no ranking.</p>`}
@@ -361,7 +375,7 @@ VIEWS.conquistas = () => {
   <div class="pill-toggle bcat" role="tablist" aria-label="Tipo de conquista" style="margin-top:18px">${[['', 'Todas'], ...Object.entries(BCAT)].map(([k, l]) => { const L = BADGES.filter(b => b.t < 4 && (!k || b.cat === k)), n = L.filter(b => got[b.id] || badgeOk(b, s)).length; return `<button role="tab" data-bc="${k}" class="${BFILT === k ? 'on' : ''}" aria-selected="${BFILT === k}">${l} <span class="cnt">${n}/${L.length}</span></button>`; }).join('')}</div>
   ${ok.length ? `<h2 style="margin:20px 0 10px">Conquistadas</h2><div class="badges">${ok.map(b => card(b, true)).join('')}</div>` : ''}
   ${todo.length ? `<h2 style="margin:20px 0 10px">Ainda faltam</h2><div class="badges">${todo.sort((a, b) => { const pa = a.p(s), pb = b.p(s); return pb[0] / pb[1] - pa[0] / pa[1]; }).map(b => card(b, false)).join('')}</div>` : ''}
-  <p class="tiny faint" style="margin-top:16px">Pontos: ${XP.resp} por questão do Enamed ou do Revalida, mais ${XP.acerto} se acertar; ${XP.meta} por dia de estudo com a meta cumprida; ${XP.sim} por simulado terminado.</p>`;
+  <p class="tiny faint" style="margin-top:16px">Pontos: ${XP.resp} por questão do Enamed ou do Revalida, mais ${XP.acerto} se acertar; ${XP.meta} por dia de estudo com a meta cumprida; ${XP.sim} por simulado terminado; ${XP.foco} por hora cheia de estudo no Foco.</p>`;
   runCounts(V()); slidePills(V());
   const pb = $('#passei'); if (pb) pb.onclick = passeiNaResidencia;
   const root = V(); root.querySelectorAll('.bcat button').forEach(b => b.onclick = () => { BFILT = b.dataset.bc; VIEWS.conquistas(); });

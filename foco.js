@@ -275,21 +275,59 @@
   const dk = d => 'd' + d.replace(/-/g, ''), wkk = w => 'w' + w;
   function mkF(v, live) {
     const fs = SYNC.fb.fs, e = Math.max(0, Math.round(v.e)), ws = Math.max(0, Math.round(v.ws));
-    return { d: v.d, e, p: Math.max(0, Math.round(v.p)), n: Math.max(0, Math.round(v.n)), wk: v.wk, ws, la: live ? Date.now() : 0, ts: fs.serverTimestamp(), dd: { [dk(v.d)]: e }, wd: { [wkk(v.wk)]: ws } };
+    const o = { d: v.d, e, p: Math.max(0, Math.round(v.p)), n: Math.max(0, Math.round(v.n)), wk: v.wk, ws, la: live ? Date.now() : 0, ts: fs.serverTimestamp(), dd: { [dk(v.d)]: e }, wd: { [wkk(v.wk)]: ws } };
+    // histórico: tt total de sempre, bd/bw/bn melhores dia, semana e ciclos num dia, fs/fb dias seguidos com 1 h+ (atual e melhor), fl último dia contado
+    if (v.tt != null) Object.assign(o, { tt: Math.max(Math.round(v.tt), ws), bd: Math.max(Math.round(v.bd || 0), e), bw: Math.max(Math.round(v.bw || 0), ws), bn: Math.max(Math.round(v.bn || 0), o.n), fs: v.fs || 0, fb: Math.max(v.fb || 0, v.fs || 0), fl: v.fl || '' });
+    return o;
   }
   const focoF = () => { D = day(); return { d: D.d, e: Math.round(D.est), p: Math.round(D.pau), n: D.n, wk: D.wk, ws: Math.round(D.ws), on: !!(T.run && T.mode === 'f') }; };
-  const clean = f => ({ d: typeof f.d === 'string' ? f.d : today(), e: Math.round(+f.e || 0), p: Math.round(+f.p || 0), n: Math.round(+f.n || 0), wk: typeof f.wk === 'string' ? f.wk : wk(), ws: Math.round(+f.ws || 0) });
+  const clean = f => { const o = { d: typeof f.d === 'string' ? f.d : today(), e: Math.round(+f.e || 0), p: Math.round(+f.p || 0), n: Math.round(+f.n || 0), wk: typeof f.wk === 'string' ? f.wk : wk(), ws: Math.round(+f.ws || 0) };
+    if (f.tt != null) Object.assign(o, { tt: +f.tt || 0, bd: +f.bd || 0, bw: +f.bw || 0, bn: +f.bn || 0, fs: +f.fs || 0, fb: +f.fb || 0, fl: typeof f.fl === 'string' ? f.fl : '' });
+    return o; };
+  const yday = () => { const y = new Date(); y.setDate(y.getDate() - 1); return y.toLocaleDateString('sv-SE'); };
   // o ranking geral grava o registro inteiro; ele leva o total que já está no servidor, nunca o deste aparelho
   if (typeof rankDoc === 'function') { const orig = rankDoc; rankDoc = st => { const o = orig(st), b = BASE && BASE.u === uidK() ? BASE : null;
     const lv = !!(T.run && T.mode === 'f');
-    if (b && b.d === today()) o.f = mkF(b, lv); else if (b && b.wk === wk()) o.f = mkF({ d: today(), e: 0, p: 0, n: 0, wk: b.wk, ws: b.ws }, lv);
+    if (b && b.d === today()) o.f = mkF(b, lv);
+    else if (b && (b.wk === wk() || b.tt != null)) o.f = mkF(Object.assign({}, b, { d: today(), e: 0, p: 0, n: 0 }, b.wk === wk() ? {} : { wk: wk(), ws: 0 }), lv);
     return o; }; }
-  if (typeof rankPush === 'function') { const origP = rankPush; rankPush = async function () { if (ready() && !(await fetchBase())) return; return origP.apply(this, arguments); }; } // sem ler o total do servidor, não grava, para não apagar o tempo de foco
+  if (typeof rankPush === 'function') { const origP = rankPush; rankPush = async function () {
+    if (ready() && !(await fetchBase())) return;
+    const v0 = fetchBase.v || 0, r = await origP.apply(this, arguments);
+    // um envio do Foco terminou enquanto o ranking geral gravava o registro inteiro: a gravação geral pode ter
+    // regravado o tempo antigo. Confere o servidor e devolve ao pendente o que se perdeu.
+    if ((fetchBase.v || 0) !== v0 && BASE) try {
+      const lost = Object.assign({}, BASE), sn = await SYNC.fb.fs.getDoc(rankRef()), sf = clean((sn.exists() && sn.data().f) || {}), q = pend();
+      let add = false;
+      if (sf.d === lost.d && lost.e > sf.e) { q.e += lost.e - sf.e; q.p += Math.max(0, lost.p - sf.p); q.n += Math.max(0, lost.n - sf.n); add = true; }
+      if (sf.wk === lost.wk && lost.ws > sf.ws) { q.ws += lost.ws - sf.ws; add = true; }
+      if (add) { BASE = Object.assign(sf, { u: uidK() }); fetchBase.v = (fetchBase.v || 0) + 1; psave(); pushSoon(); }
+    } catch (e) { console.warn('[foco] conferência', e); }
+    return r;
+  }; } // sem ler o total do servidor, não grava, para não apagar o tempo de foco
   async function fetchBase() {
     if (!ready()) return;
-    try { const sn = await SYNC.fb.fs.getDoc(rankRef()); BASE = Object.assign(clean((sn.exists() && sn.data().f) || {}), { u: uidK() }); D = day(); if (root && !root.hidden) { paintDay(); paintClock(); } return true; }
+    const v0 = fetchBase.v = (fetchBase.v || 0);
+    try { const sn = await SYNC.fb.fs.getDoc(rankRef()); if (fetchBase.v !== v0) return true; /* um envio terminou no meio: o BASE dele é mais novo */ const h0 = BASE ? FOCO_STATS().tt / 3600 | 0 : -1; BASE = Object.assign(clean((sn.exists() && sn.data().f) || {}), { u: uidK() }); D = day(); focoChanged(h0); if (root && !root.hidden) { paintDay(); paintClock(); } return true; }
     catch (e) { console.warn('[foco] leitura', e); return false; }
   }
+  // números do foco para pontos e conquistas (jogo.js): servidor + o que ainda não subiu
+  window.FOCO_STATS = function () {
+    const b = BASE && BASE.u === uidK() ? BASE : {}, q = pend(), t = today(), w = wk();
+    const e = (b.d === t ? b.e : 0) + q.e, ws = (b.wk === w ? b.ws : 0) + q.ws, n = (b.d === t ? b.n : 0) + q.n;
+    const tt = (b.tt != null ? b.tt : (b.wk === w ? b.ws : 0)) + q.ws;
+    const fl = b.fl || '', fs0 = b.fs || 0, fs = e >= 3600 ? (fl === t ? fs0 : fl === yday() ? fs0 + 1 : 1) : (fl === t || fl === yday() ? fs0 : 0);
+    return { tt, ws, e, bd: Math.max(b.bd || 0, e), bw: Math.max(b.bw || 0, ws), bn: Math.max(b.bn || 0, n), fs, fb: Math.max(b.fb || 0, fs) };
+  };
+  let fcT = 0;
+  function focoChanged(h0) { // passou de uma hora cheia ou mudou recorde: recalcula pontos e conquistas e atualiza o ranking geral
+    clearTimeout(fcT); fcT = setTimeout(() => {
+      try { if (typeof GLAST !== 'undefined') GLAST = null; } catch (e) {}
+      if (typeof gameCheck === 'function') gameCheck();
+      if ((FOCO_STATS().tt / 3600 | 0) !== h0 && typeof rankSchedule === 'function') rankSchedule(3000);
+    }, 800);
+  }
+  (function boot(k) { if (ready()) fetchBase(); else if (k < 120) setTimeout(() => boot(k + 1), 1000); })(0);
   let pT = 0, pushing = false; const pushSoon = () => { clearTimeout(pT); pT = setTimeout(push, 2500); };
   async function push() { // soma o pendente ao total do servidor, numa transação
     if (!ready() || pushing) return;
@@ -306,12 +344,17 @@
         const allow = Math.max(0, 2 * el + 300 - 90);
         const se = snd.d === t ? snd.e : 0, sws = snd.wk === w ? snd.ws : 0, k = Math.min(1, allow / Math.max(1, se, sws));
         const ge = Math.floor(se * k), gws = Math.max(ge, Math.floor(sws * k));
-        const o = { d: t, wk: w, e: (sd ? f.e : 0) + ge, p: (sd ? f.p : 0) + (snd.d === t ? snd.p : 0),
-          n: (sd ? f.n : 0) + (snd.d === t ? snd.n : 0), ws: Math.max((sw ? f.ws : 0) + gws, (sd ? f.e : 0) + ge) };
+        const o = { d: t, wk: w, e: (sd ? f.e : 0) + ge, p: (sd ? f.p : 0) + (snd.d === t ? snd.p : 0), ws: Math.max((sw ? f.ws : 0) + gws, (sd ? f.e : 0) + ge) };
+        // ciclos: só entram os que cabem no tempo já enviado (um ciclo tem pelo menos 25 min)
+        const nb = sd ? f.n : 0, sN = snd.d === t ? Math.min(snd.n, Math.max(0, Math.floor((o.e + 300) / 1500) - nb)) : 0; o.n = nb + sN;
+        const ttOld = f.tt != null ? f.tt : (sw ? f.ws : 0);
+        let fsN = f.fs || 0, fl = f.fl || '';
+        if (o.e >= 3600 && fl !== t) { fsN = fl === yday() ? fsN + 1 : 1; fl = t; }
+        Object.assign(o, { tt: Math.max(o.ws, ttOld + (snd.wk === w ? gws : ge)), bd: Math.max(f.bd || 0, o.e), bw: Math.max(f.bw || 0, o.ws), bn: Math.max(f.bn || 0, o.n), fs: fsN, fl, fb: Math.max(f.fb || 0, fsN) });
         tx.update(ref, { f: mkF(o, live) });
-        return { nf: clean(o), sent: { e: snd.d === t ? ge : snd.e, ws: snd.wk === w ? gws : snd.ws, p: snd.p, n: snd.n } };
+        return { nf: clean(o), sent: { e: snd.d === t ? ge : snd.e, ws: snd.wk === w ? gws : snd.ws, p: snd.p, n: snd.d === t ? sN : snd.n } };
       });
-      BASE = Object.assign(res.nf, { u: uidK() });
+      const h0 = FOCO_STATS().tt / 3600 | 0; BASE = Object.assign(res.nf, { u: uidK() }); fetchBase.v = (fetchBase.v || 0) + 1; focoChanged(h0);
       ['e', 'p', 'n', 'ws'].forEach(k => { q[k] = Math.max(0, q[k] - res.sent[k]); }); psave(); D = day(); FR.cache = {};
       if (q.e >= 1 || q.ws >= 1) { clearTimeout(push.more); push.more = setTimeout(push, 90000); }
       push.ok = Date.now(); paintSync();

@@ -20,20 +20,35 @@ service cloud.firestore {
     function focoOk(n, o) {
       let el = (o != null && ('ts' in o) && o.ts is timestamp) ? since(o.ts) : 57600;
       let di = int(n.d.replace('-', ''));
-      return n.keys().hasOnly(['d', 'e', 'p', 'n', 'wk', 'ws', 'la', 'ts', 'dd', 'wd'])
+      return n.keys().hasOnly(['d', 'e', 'p', 'n', 'wk', 'ws', 'la', 'ts', 'dd', 'wd', 'tt', 'bd', 'bw', 'bn', 'fs', 'fb', 'fl'])
         && n.ts == request.time
         && n.d is string && n.d.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
         && di >= ymd(request.time - duration.value(30, 'h')) && di <= ymd(request.time + duration.value(21, 'h'))
         && n.wk is string && n.wk.matches('[0-9]{8}')
         && n.e is int && n.e >= 0 && n.e <= 57600 && n.e <= hojeMax(n.d)
         && n.p is int && n.p >= 0 && n.p <= 86400
-        && n.n is int && n.n >= 0 && n.n <= 64
+        && n.n is int && n.n >= 0 && n.n <= 64 && n.n * 1500 <= n.e + 300
         && n.ws is int && n.ws >= 0 && n.ws <= 403200 && n.ws >= n.e
         && n.e <= ((o != null && ('ts' in o) && o.get('d', '') == n.d) ? o.e : 0) + 2 * el + 300
         && n.ws <= ((o != null && ('ts' in o) && o.get('wk', '') == n.wk) ? o.ws : 0) + 2 * el + 300
         && n.la is int && (n.la == 0 || (n.la > request.time.toMillis() - 600000 && n.la < request.time.toMillis() + 600000))
         && n.dd is map && n.dd.size() == 1 && n.dd.keys()[0] == 'd' + n.d.replace('-', '') && n.dd.values()[0] == n.e
-        && n.wd is map && n.wd.size() == 1 && n.wd.keys()[0] == 'w' + n.wk && n.wd.values()[0] == n.ws;
+        && n.wd is map && n.wd.size() == 1 && n.wd.keys()[0] == 'w' + n.wk && n.wd.values()[0] == n.ws
+        && historicoOk(n, o == null ? {} : o, el);
+    }
+    // Histórico do foco (conquistas e pontos por hora): total de sempre (tt) cresce no mesmo ritmo do tempo do dia;
+    // recordes (melhor dia, semana, ciclos) só podem ser o valor atual ou o recorde anterior; dias seguidos com
+    // 1 h ou mais (fs) sobem 1 por dia, no dia em que a pessoa passou de 1 h.
+    function maior(a, b) { return a > b ? a : b; }
+    function historicoOk(n, o, el) {
+      return (!('tt' in n) || (n.tt is int && n.tt >= n.ws && n.tt <= o.get('tt', n.ws) + 2 * el + 300))
+        && (!('bd' in n) || (n.bd is int && n.bd >= n.e && n.bd <= maior(o.get('bd', 0), n.e)))
+        && (!('bw' in n) || (n.bw is int && n.bw >= n.ws && n.bw <= maior(o.get('bw', 0), n.ws)))
+        && (!('bn' in n) || (n.bn is int && n.bn >= n.n && n.bn <= maior(o.get('bn', 0), n.n)))
+        && (!('fs' in n) || (n.fs is int && n.fl is string
+            && ((n.fs == o.get('fs', 0) && n.fl == o.get('fl', ''))
+                || (n.fl == n.d && n.fl != o.get('fl', '') && n.e >= 3600 && n.fs >= 1 && n.fs <= o.get('fs', 0) + 1))))
+        && (!('fb' in n) || (n.fb is int && n.fb >= n.get('fs', 0) && n.fb <= maior(o.get('fb', 0), n.get('fs', 0))));
     }
     // Ninguém estuda mais do que o dia já teve: segundos desde a meia-noite no fuso mais adiantado do Brasil
     // (UTC-2) mais 30 min de folga. Se a data do aluno ainda não é a desse fuso, vale o teto de 16 h.
