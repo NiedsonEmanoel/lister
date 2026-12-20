@@ -12,6 +12,21 @@ Menu (desde 18/12/2026)
   Configurações fica no pé do menu. O rodapé mostra só o nível, a conta e o tema (claro, escuro, automático).
   O modo daltônico fica em Configurações.
 
+Ranking mais leve e regras contra fraude (20/12/2026)
+- Leituras: o ranking do Foco não lê mais o registro de todo mundo. O tempo do dia fica também em f.dd.d<AAAAMMDD> (e o
+  da semana em f.wd.w<semana>), e o Firestore devolve só os 10, 30 ou 50 primeiros já ordenados. Posição, total e
+  "estudando agora" saem de contagens (1 leitura a cada mil registros). O "estudando agora" atualiza a cada 3 min e o
+  envio do tempo também (antes, a cada 1 min). Ordem de grandeza: abrir o ranking custa umas 13 leituras.
+- firestore.rules: os valores do ranking ainda saem do aparelho, mas agora as regras usam o relógio do servidor:
+  tempo de foco cresce no máximo o dobro do tempo real desde a última gravação (+5 min) e nunca passa do tempo já
+  corrido no dia (nem de 16 h); data, semana e "estudando agora" precisam bater com a hora do servidor; pontos crescem
+  no máximo 3 por segundo (+600) e a sequência 1 por dia; ao criar o registro, até 60 mil pontos e 90 dias; não dá
+  mais para apagar o registro do ranking pelo app (apagar e recriar zerava os limites).
+- Tempo estudado offline sobe em partes, dentro desse limite; na tela do aluno o total aparece inteiro desde o início.
+- Ordem de publicação: primeiro o site novo (push), depois as regras no Firebase. Se as regras forem publicadas com o
+  site velho no ar, as gravações do ranking das páginas antigas são recusadas até a pessoa recarregar.
+- Limite: dificulta muito, não impede. Um ranking à prova de fraude exige cálculo no servidor (Cloud Functions, plano pago).
+
 Story do dia (20/12/2026)
 - No Foco, o botão "Story do dia" (canto de cima) monta uma imagem 1080 × 1920 para os stories do Instagram, com o
   cenário escolhido ao fundo.

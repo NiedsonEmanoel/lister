@@ -244,7 +244,7 @@
       if (T.mode === 'f') { q.e += dt; q.ws += dt; } else q.p += dt; T.seg += dt; }
     T.last = T.run ? now : 0; D = day();
     if (now - (acc.saved || 0) > 5000) { psave(); acc.saved = now; }
-    if (now - (acc.pushed || 0) > 60000 && T.run) { acc.pushed = now; push(); }
+    if (now - (acc.pushed || 0) > 180000 && T.run) { acc.pushed = now; push(); }
   }
   function setMode(m, keep) { acc(); T.mode = m; T.run = false; T.seg = 0; T.left = len(m); clearInterval(T.iv); if (!keep) paintTimer(); pushSoon(); }
   function startT() { ac(); acc(); if (!free()) T.end = Date.now() + T.left * 1000; T.run = true; T.last = Date.now(); clearInterval(T.iv); T.iv = setInterval(tick, 250); paintTimer(); pushSoon(); }
@@ -269,15 +269,26 @@
 
   // ---------- ranking de tempo de estudo (no registro do ranking que cada aluno já tem) ----------
   const ready = () => typeof SYNC !== 'undefined' && SYNC.user && SYNC.db && SYNC.fb && typeof rankRef === 'function';
-  const focoF = () => { D = day(); return { d: D.d, e: Math.round(D.est), p: Math.round(D.pau), n: D.n, wk: D.wk, ws: Math.round(D.ws), on: !!(T.run && T.mode === 'f'), at: Date.now() }; };
-  const clean = f => ({ d: typeof f.d === 'string' ? f.d : today(), e: +f.e || 0, p: +f.p || 0, n: +f.n || 0, wk: typeof f.wk === 'string' ? f.wk : wk(), ws: +f.ws || 0, on: !!f.on, at: +f.at || 0 });
-  // o ranking geral grava o registro inteiro; ele leva o total do servidor, nunca o deste aparelho
-  if (typeof rankDoc === 'function') { const orig = rankDoc; rankDoc = st => Object.assign(orig(st), { f: BASE && BASE.u === uidK() ? clean(BASE) : { d: today(), wk: wk(), e: 0, p: 0, n: 0, ws: 0, on: false, at: Date.now() } }); }
-  if (typeof rankPush === 'function') { const origP = rankPush; rankPush = async function () { await fetchBase(); return origP.apply(this, arguments); }; }
+  // Formato do campo f (as regras do Firestore conferem tudo isto):
+  // d dia, e segundos de estudo no dia, p pausas, n ciclos, wk semana, ws segundos na semana, la último sinal de "estudando agora"
+  // (ms, 0 se parado), ts hora do servidor; dd e wd repetem e e ws numa chave com a data, para o ranking vir já ordenado.
+  const dk = d => 'd' + d.replace(/-/g, ''), wkk = w => 'w' + w;
+  function mkF(v, live) {
+    const fs = SYNC.fb.fs, e = Math.max(0, Math.round(v.e)), ws = Math.max(0, Math.round(v.ws));
+    return { d: v.d, e, p: Math.max(0, Math.round(v.p)), n: Math.max(0, Math.round(v.n)), wk: v.wk, ws, la: live ? Date.now() : 0, ts: fs.serverTimestamp(), dd: { [dk(v.d)]: e }, wd: { [wkk(v.wk)]: ws } };
+  }
+  const focoF = () => { D = day(); return { d: D.d, e: Math.round(D.est), p: Math.round(D.pau), n: D.n, wk: D.wk, ws: Math.round(D.ws), on: !!(T.run && T.mode === 'f') }; };
+  const clean = f => ({ d: typeof f.d === 'string' ? f.d : today(), e: Math.round(+f.e || 0), p: Math.round(+f.p || 0), n: Math.round(+f.n || 0), wk: typeof f.wk === 'string' ? f.wk : wk(), ws: Math.round(+f.ws || 0) });
+  // o ranking geral grava o registro inteiro; ele leva o total que já está no servidor, nunca o deste aparelho
+  if (typeof rankDoc === 'function') { const orig = rankDoc; rankDoc = st => { const o = orig(st), b = BASE && BASE.u === uidK() ? BASE : null;
+    const lv = !!(T.run && T.mode === 'f');
+    if (b && b.d === today()) o.f = mkF(b, lv); else if (b && b.wk === wk()) o.f = mkF({ d: today(), e: 0, p: 0, n: 0, wk: b.wk, ws: b.ws }, lv);
+    return o; }; }
+  if (typeof rankPush === 'function') { const origP = rankPush; rankPush = async function () { if (ready() && !(await fetchBase())) return; return origP.apply(this, arguments); }; } // sem ler o total do servidor, não grava, para não apagar o tempo de foco
   async function fetchBase() {
     if (!ready()) return;
-    try { const sn = await SYNC.fb.fs.getDoc(rankRef()); BASE = Object.assign(clean((sn.exists() && sn.data().f) || {}), { u: uidK() }); D = day(); if (root && !root.hidden) { paintDay(); paintClock(); } }
-    catch (e) { console.warn('[foco] leitura', e); }
+    try { const sn = await SYNC.fb.fs.getDoc(rankRef()); BASE = Object.assign(clean((sn.exists() && sn.data().f) || {}), { u: uidK() }); D = day(); if (root && !root.hidden) { paintDay(); paintClock(); } return true; }
+    catch (e) { console.warn('[foco] leitura', e); return false; }
   }
   let pT = 0, pushing = false; const pushSoon = () => { clearTimeout(pT); pT = setTimeout(push, 2500); };
   async function push() { // soma o pendente ao total do servidor, numa transação
@@ -286,15 +297,23 @@
     pushing = true;
     const { fs } = SYNC.fb, ref = rankRef(), q = pend(), snd = { d: q.d, wk: q.wk, e: q.e, p: q.p, n: q.n, ws: q.ws }, live = !!(T.run && T.mode === 'f');
     try {
-      const nf = await fs.runTransaction(SYNC.db, async tx => {
+      // as regras só deixam o total crescer o dobro do tempo real desde a última gravação (+5 min);
+      // o que passar disso fica pendente e sobe nas próximas vezes
+      const res = await fs.runTransaction(SYNC.db, async tx => {
         const sn = await tx.get(ref); if (!sn.exists()) throw { code: 'sem-registro' };
-        const f = clean(sn.data().f || {}), t = today(), w = wk(), sd = f.d === t, sw = f.wk === w;
-        const o = { d: t, wk: w, e: Math.round((sd ? f.e : 0) + (snd.d === t ? snd.e : 0)), p: Math.round((sd ? f.p : 0) + (snd.d === t ? snd.p : 0)),
-          n: (sd ? f.n : 0) + (snd.d === t ? snd.n : 0), ws: Math.round((sw ? f.ws : 0) + (snd.wk === w ? snd.ws : 0)), on: live, at: Date.now() };
-        tx.set(ref, { f: o }, { merge: true }); return o;
+        const raw = sn.data().f || {}, f = clean(raw), t = today(), w = wk(), sd = f.d === t, sw = f.wk === w;
+        const tsMs = raw.ts && raw.ts.toMillis ? raw.ts.toMillis() : 0, el = tsMs ? Math.max(0, (Date.now() - tsMs) / 1000) : 57600;
+        const allow = Math.max(0, 2 * el + 300 - 90);
+        const se = snd.d === t ? snd.e : 0, sws = snd.wk === w ? snd.ws : 0, k = Math.min(1, allow / Math.max(1, se, sws));
+        const ge = Math.floor(se * k), gws = Math.max(ge, Math.floor(sws * k));
+        const o = { d: t, wk: w, e: (sd ? f.e : 0) + ge, p: (sd ? f.p : 0) + (snd.d === t ? snd.p : 0),
+          n: (sd ? f.n : 0) + (snd.d === t ? snd.n : 0), ws: Math.max((sw ? f.ws : 0) + gws, (sd ? f.e : 0) + ge) };
+        tx.update(ref, { f: mkF(o, live) });
+        return { nf: clean(o), sent: { e: snd.d === t ? ge : snd.e, ws: snd.wk === w ? gws : snd.ws, p: snd.p, n: snd.n } };
       });
-      BASE = Object.assign(nf, { u: uidK() });
-      ['e', 'p', 'n', 'ws'].forEach(k => { q[k] = Math.max(0, q[k] - snd[k]); }); psave(); D = day(); FR.cache = {};
+      BASE = Object.assign(res.nf, { u: uidK() });
+      ['e', 'p', 'n', 'ws'].forEach(k => { q[k] = Math.max(0, q[k] - res.sent[k]); }); psave(); D = day(); FR.cache = {};
+      if (q.e >= 1 || q.ws >= 1) { clearTimeout(push.more); push.more = setTimeout(push, 90000); }
       push.ok = Date.now(); paintSync();
     } catch (e) {
       if (e && e.code === 'sem-registro' && typeof rankPush === 'function' && !push.retry) { pushing = false; push.retry = 1; try { await rankPush(); } finally { setTimeout(() => push.retry = 0, 30000); } return push(); }
@@ -308,21 +327,36 @@
     el.textContent = err ? 'Sem conexão: o tempo fica guardado e sobe quando a internet voltar' : push.ok ? 'Salvo na sua conta' : '';
     el.classList.toggle('err', !!err);
   }
-  const FR = { cache: {}, kind: 'hoje', lim: 10 };
+  // Leituras: o ranking traz só os primeiros (10, 30 ou 50) já ordenados pelo servidor; posição, total e
+  // "estudando agora" vêm de contagens, que custam 1 leitura a cada mil registros.
+  const FR = { cache: {}, kind: 'hoje', lim: 10 }, LIVE_MS = 7 * 60000;
+  const rpath = kind => kind === 'hoje' ? `f.dd.${dk(today())}` : `f.wd.${wkk(wk())}`;
+  const count = async q => (await SYNC.fb.fs.getCountFromServer(q)).data().count;
+  async function liveN() {
+    const { fs } = SYNC.fb; return count(fs.query(fs.collection(SYNC.db, 'ranking'), fs.where('f.la', '>', Date.now() - LIVE_MS)));
+  }
   async function rload(kind) {
-    const hit = FR.cache[kind]; if (hit && Date.now() - hit.t < 45000) return hit;
-    const { fs } = SYNC.fb, col = fs.collection(SYNC.db, 'ranking');
-    const q = kind === 'hoje' ? fs.query(col, fs.where('f.d', '==', today()), fs.limit(300)) : fs.query(col, fs.where('f.wk', '==', wk()), fs.limit(300));
-    const snap = await fs.getDocs(q), me = SYNC.user.uid, mine = focoF();
-    const rows = snap.docs.map(x => { const r = x.data(), f = x.id === me ? mine : (r.f || {}); return { uid: x.id, nick: r.nick || 'Estudante', s: kind === 'hoje' ? f.e || 0 : f.ws || 0, on: !!f.on && Date.now() - (f.at || 0) < 180000 }; });
-    if (!rows.some(r => r.uid === me)) rows.push({ uid: me, nick: typeof rankNick === 'function' ? rankNick() : 'Você', s: kind === 'hoje' ? mine.e : mine.ws, on: mine.on });
+    const key = kind + FR.lim, hit = FR.cache[key]; if (hit && Date.now() - hit.t < 120000) return hit;
+    const { fs } = SYNC.fb, col = fs.collection(SYNC.db, 'ranking'), path = rpath(kind), me = SYNC.user.uid, mine = focoF(), ms = kind === 'hoje' ? mine.e : mine.ws;
+    const [snap, total, above, live] = await Promise.all([
+      fs.getDocs(fs.query(col, fs.orderBy(path, 'desc'), fs.limit(FR.lim))),
+      count(fs.query(col, fs.where(path, '>=', 60))),
+      count(fs.query(col, fs.where(path, '>', ms))),
+      liveN()
+    ]);
+    const rows = snap.docs.map(x => { const r = x.data(), f = r.f || {}, mineRow = x.id === me;
+      return { uid: x.id, nick: r.nick || 'Estudante', s: mineRow ? ms : (kind === 'hoje' ? f.e : f.ws) || 0, on: mineRow ? mine.on : (f.la || 0) > Date.now() - LIVE_MS }; })
+      .filter(r => r.s >= 60 || r.uid === me);
+    let mePos = rows.findIndex(r => r.uid === me) + 1;
+    if (!mePos && ms >= 60) mePos = above + 1;
+    if (mePos && !rows.some(r => r.uid === me) && mePos <= FR.lim) { rows.splice(mePos - 1, 0, { uid: me, nick: typeof rankNick === 'function' ? rankNick() : 'Você', s: ms, on: mine.on }); rows.length = Math.min(rows.length, FR.lim); }
     rows.sort((a, b) => b.s - a.s);
-    return FR.cache[kind] = { rows: rows.filter(r => r.s >= 60 || r.uid === me), live: rows.filter(r => r.on).length, t: Date.now() };
+    return FR.cache[key] = { rows, total: Math.max(total, mePos ? rows.length : 0, mePos), me: mePos ? { pos: mePos, s: ms, on: mine.on } : null, live, t: Date.now() };
   }
   async function paintLive() {
     const el = root && $('#fclive'); if (!el) return;
     if (!ready()) { el.hidden = true; return; }
-    try { const r = await rload('hoje'); el.hidden = !r.live; el.innerHTML = `<i></i>${r.live} ${r.live === 1 ? 'estudando' : 'estudando'} agora`; } catch (e) { el.hidden = true; }
+    try { const n = await liveN(); el.hidden = !n; el.innerHTML = `<i></i>${n} estudando agora`; } catch (e) { el.hidden = true; }
   }
 
   // ---------- interface ----------
@@ -463,13 +497,13 @@
     acc(); await push().catch(() => {});
     let r; try { r = await rload(kind); } catch (e) { box.innerHTML = `<p class="fc-hint">${e && e.code === 'permission-denied' ? 'O servidor ainda não liberou o ranking.' : 'Não deu para carregar o ranking agora. Confira a internet.'}</p>`; return; }
     if (panel !== 'rank' || FR.kind !== kind) return;
-    const me = SYNC.user.uid, pos = r.rows.findIndex(x => x.uid === me);
+    const me = SYNC.user.uid, pos = r.me ? r.me.pos - 1 : -1;
     const li = (x, i) => `<li class="${x.uid === me ? 'me' : ''}"><span class="fc-rp">${i + 1}</span>${typeof avatar === 'function' ? avatar(x.nick, 30) : ''}<span class="fc-rn">${H(x.nick)}${x.uid === me ? ' <em>você</em>' : ''}${x.on ? '<i class="fc-on" title="Estudando agora"></i>' : ''}</span><b>${hm(x.s)}</b></li>`;
-    const top = r.rows.slice(0, FR.lim);
-    box.innerHTML = `<p class="fc-hint">${r.live ? `<i class="fc-on"></i> ${r.live} estudando agora · ` : ''}${r.rows.length} ${r.rows.length === 1 ? 'pessoa' : 'pessoas'} ${kind === 'hoje' ? 'estudaram hoje' : 'nesta semana'}. Conta o tempo em Foco ou Estudo, não as pausas.</p>
-      <ol class="fc-rank">${top.map(li).join('')}${pos >= FR.lim ? `<li class="gap">⋯</li>${li(r.rows[pos], pos)}` : ''}</ol>
-      ${r.rows.length > FR.lim && FR.lim < 50 ? `<button class="fc-link" id="fcrmore">Ver mais</button>` : ''}`;
-    const mo = box.querySelector('#fcrmore'); if (mo) mo.onclick = () => { FR.lim = FR.lim === 10 ? 30 : 50; FR.cache = {}; paintRank(pop); };
+    const top = r.rows.slice(0, FR.lim), meRow = { uid: me, nick: typeof rankNick === 'function' ? rankNick() : 'Você', s: r.me ? r.me.s : 0, on: r.me && r.me.on };
+    box.innerHTML = `<p class="fc-hint">${r.live ? `<i class="fc-on"></i> ${r.live} estudando agora · ` : ''}${r.total} ${r.total === 1 ? 'pessoa' : 'pessoas'} ${kind === 'hoje' ? 'estudaram hoje' : 'nesta semana'}. Conta o tempo em Foco ou Estudo, não as pausas.</p>
+      <ol class="fc-rank">${top.map(li).join('')}${pos >= FR.lim ? `<li class="gap">⋯</li>${li(meRow, pos)}` : ''}</ol>
+      ${r.total > FR.lim && FR.lim < 50 ? `<button class="fc-link" id="fcrmore">Ver mais</button>` : ''}`;
+    const mo = box.querySelector('#fcrmore'); if (mo) mo.onclick = () => { FR.lim = FR.lim === 10 ? 30 : 50; paintRank(pop); };
   }
   function paintRadio() { const s = ST[P.st]; $('#fcrn').textContent = s.n; $('#fcra').textContent = s.a; }
   function paintState() {
@@ -494,7 +528,7 @@
     if (!root) build();
     lastFocus = document.activeElement; root.hidden = false; document.body.classList.add('focoopen');
     D = day(); fetchBase(); $('#fchello').innerHTML = hello(); paintRadio(); paintTimer(); stage.set(P.scene); stage.start();
-    paintLive(); clearInterval(open.lv); open.lv = setInterval(() => { if (!root.hidden) { FR.cache = {}; if (!T.run) fetchBase(); paintLive(); if (panel === 'rank') paintRank($('#fcpop')); } }, 60000);
+    paintLive(); clearInterval(open.lv); open.lv = setInterval(() => { if (!root.hidden && !document.hidden) { if (!T.run) fetchBase(); paintLive(); if (panel === 'rank') { FR.cache = {}; paintRank($('#fcpop')); } } }, 180000);
     Object.entries(P.snd).forEach(([k, v]) => { if (v > 0 && !LIVE[k] && SOUNDS[k]) try { setSound(k, v); } catch (e) {} });
     requestAnimationFrame(() => $('#fcgo').focus());
   }
@@ -535,7 +569,7 @@
   async function storyData() {
     acc(); const d = day(), q = qHoje(), g = typeof gameStats === 'function' ? ((typeof GLAST !== 'undefined' && GLAST) || gameStats()) : {};
     let pos = null, tot = null;
-    if (ready() && d.est >= 60) { try { await push(); const r = await rload('hoje'); const i = r.rows.findIndex(x => x.uid === SYNC.user.uid); if (i >= 0) { pos = i + 1; tot = r.rows.length; } } catch (e) {} }
+    if (ready() && d.est >= 60) { try { await push(); const r = await rload('hoje'); if (r.me) { pos = r.me.pos; tot = r.total; } } catch (e) {} }
     return { d, q, seq: typeof streak === 'function' ? streak() : (g.streak || 0), nota: g.nota, pos, tot, nick: typeof rankNick === 'function' ? rankNick() : '' };
   }
   async function drawStory(cv, x) {
